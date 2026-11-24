@@ -305,6 +305,9 @@ model User {
   trades                 Trade[]
   riskProfiles           RiskProfile[]
   forexRiskProfiles      ForexRiskProfile[] // Phase 4 (forex risk)
+  forexStrategies        ForexStrategy[] // Phase 5 (forex journal)
+  tradeAttachments       TradeAttachment[] // Phase 5 (forex journal)
+  forexCloseExecutions   ForexCloseExecution[] // Phase 5 (forex journal)
   forexRiskEvents        ForexRiskEvent[] // Phase 4 (forex risk)
   equitySnapshots        AccountEquitySnapshot[] // Phase 4 (forex risk)
   stakingPlans           StakingPlan[]
@@ -594,15 +597,17 @@ model Trade {
   externalId    String?
   importBatchId String?
 
-  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tradingAccount TradingAccount    @relation(fields: [tradingAccountId], references: [id], onDelete: Cascade)
-  strategy       Strategy?         @relation(fields: [strategyId], references: [id], onDelete: SetNull)
-  importBatch    ImportBatch?      @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
-  tiltEvents     TiltEvent[]
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradingAccount       TradingAccount        @relation(fields: [tradingAccountId], references: [id], onDelete: Cascade)
+  strategy             Strategy?             @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  importBatch          ImportBatch?          @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  tiltEvents           TiltEvent[]
   /// Phase 2 (multi-market): 1:1 forex specifics. Binary trades have no
   /// detail row; forex trades always do. See ForexTradeDetail for why the
   /// binary-native columns above are neutral placeholders on forex rows.
-  forexDetail    ForexTradeDetail?
+  forexDetail          ForexTradeDetail?
+  forexCloseExecutions ForexCloseExecution[] // Phase 5 (forex journal)
+  tradeAttachments     TradeAttachment[] // Phase 5 (forex journal)
 
   @@unique([userId, source, externalId])
   @@index([userId, openedAt])
@@ -654,8 +659,44 @@ model ForexTradeDetail {
   /// "MANUAL" | "SL" | "TP" | ... — why the position closed. null while open.
   closeReason  String?
   exitAt       DateTime?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+
+  // ── Phase 5 (forex journal & analytics) — strictly additive columns. ──────
+  /// Lifecycle: OPEN | PARTIALLY_CLOSED | CLOSED | CANCELLED.
+  status             String         @default("OPEN")
+  /// Cumulative realized P&L in ACCOUNT currency (Σ close executions).
+  realizedPnl        Decimal?       @db.Decimal(18, 2)
+  /// Cumulative realized pips (volume-weighted).
+  realizedPips       Float?
+  /// Cumulative closed volume in lots.
+  closedVolume       Decimal        @default(0) @db.Decimal(12, 2)
+  /// Setup classification — free-form (custom allowed), suggested list in UI.
+  setupType          String?
+  tags               String[]
+  /// Planned risk (account currency) and % of the basis at entry.
+  plannedRiskAmount  Decimal?       @db.Decimal(18, 2)
+  plannedRiskPct     Decimal?       @db.Decimal(10, 4)
+  /// Planned reward:risk ratio as entered (e.g. 2 = 1:2).
+  plannedRR          Decimal?       @db.Decimal(10, 4)
+  /// Entry session classification (DST-aware; ASIAN/LONDON/NEW_YORK/…).
+  session            String?
+  /// Observed execution-quality data where available.
+  spreadPips         Float?
+  slippagePips       Float?
+  entryScreenshotUrl String?
+  exitScreenshotUrl  String?
+  /// Review framework (§12): 1-5 scales + 0-100 discipline + violations.
+  setupQuality       Int?
+  executionQuality   Int?
+  disciplineScore    Int?
+  ruleViolations     String[]
+  lessonsLearned     String?        @db.Text
+  reviewNotes        String?        @db.Text
+  /// Strategy library reference (never copies the definition).
+  strategyId         String?
+  strategy           ForexStrategy? @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([instrumentId])
   @@index([direction])
@@ -1635,4 +1676,92 @@ model AccountEquitySnapshot {
 
   @@index([tradingAccountId, recordedAt])
   @@index([userId, recordedAt])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 5 (forex journal & analytics): partial-close executions, strategy
+// library, trade attachments. STRICTLY ADDITIVE — existing rows keep their
+// exact semantics; `status` defaults to "OPEN" for existing open positions.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// One closing transaction of a (possibly partially-closed) forex position.
+/// Historical executions are never overwritten — a partial close appends.
+model ForexCloseExecution {
+  id            String   @id @default(cuid())
+  tradeId       String
+  userId        String
+  /// Volume closed by THIS execution (lots).
+  closingVolume Decimal  @db.Decimal(12, 2)
+  /// Exit price of THIS execution.
+  exitPrice     Decimal  @db.Decimal(18, 8)
+  exitAt        DateTime
+  /// Costs attributed to THIS execution (account currency).
+  commission    Decimal  @default(0) @db.Decimal(18, 2)
+  swap          Decimal  @default(0) @db.Decimal(18, 2)
+  otherFees     Decimal  @default(0) @db.Decimal(18, 2)
+  /// Realized P&L of THIS execution (account currency, net of costs).
+  realizedPnl   Decimal  @db.Decimal(18, 2)
+  realizedPips  Float?
+  /// Client-supplied idempotency key (unique per trade when present).
+  clientExecId  String?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tradeId, clientExecId])
+  @@index([tradeId, exitAt])
+  @@index([userId])
+}
+
+/// Reusable per-user forex strategy definition. Trades reference it by id —
+/// editing a strategy never rewrites the historical setup text of old trades.
+model ForexStrategy {
+  id                   String   @id @default(cuid())
+  userId               String
+  name                 String
+  description          String?  @db.Text
+  /// e.g. "trending", "ranging", "high volatility".
+  marketConditions     String?
+  /// Symbols this strategy targets (normalized, e.g. "EURUSD").
+  preferredInstruments String[]
+  preferredTimeframe   String?
+  entryCriteria        String?  @db.Text
+  exitCriteria         String?  @db.Text
+  riskRules            String?  @db.Text
+  tags                 String[]
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trades ForexTradeDetail[]
+
+  @@index([userId, isActive])
+}
+
+/// Trade screenshot/attachment metadata. Binary payloads live on the storage
+/// provider (never inline in the DB); downloads are ownership-checked.
+model TradeAttachment {
+  id           String   @id @default(cuid())
+  tradeId      String
+  userId       String
+  /// ENTRY | EXIT | REVIEW | OTHER.
+  kind         String   @default("OTHER")
+  /// Served only through the ownership-checked API route.
+  url          String
+  /// Provider storage path (for deletion).
+  storagePath  String?
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  caption      String?
+  createdAt    DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId, createdAt])
+  @@index([userId])
 }

@@ -1693,3 +1693,37 @@ in both directions).
 - **Known limitations**: entry-priced remaining risk + no unrealized daily P&L until a market-data
   provider exists (disclosed in every decision); correlation inactive without supplied series;
   flat-rate margin only. **Phase 5 NOT started** — awaiting instruction.
+
+---
+
+## Phase 5 — Forex Trade Journal & Portfolio Analytics (2026-11-24)
+
+**Status: COMPLETE** (15/15 acceptance criteria — `docs/analytics/PHASE_5_IMPLEMENTATION_REPORT.md` §12).
+Full suite on a real PostgreSQL 16: **1521/1521 passed (79 files, 0 failed, 0 skipped)** —
+1462 prior + 59 new Phase 5 tests (47 pure + 12 DB integration). tsc clean · eslint 0 errors ·
+`next build` exit 0 · additive migration applied and verified on real PG.
+
+- **Gate**: Phase 1-4 verified present and green before coding (baseline 1462/1462 exit 0).
+- **Migration** `20261124140000_phase5_forex_journal` (strictly additive, 0 destructive): 26 journal
+  columns on ForexTradeDetail (status lifecycle, realized aggregates, planned risk/R:R, session,
+  spread/slippage, screenshots, review scales + violations, strategy reference) + 3 new tables:
+  `ForexCloseExecution` (append-only partial-close legs, unique `[tradeId, clientExecId]`),
+  `ForexStrategy` (per-user library, custom naming norm), `TradeAttachment` (provider-backed files).
+- **Lifecycle**: OVER_CLOSE / ALREADY_CLOSED / INVALID / duplicate guards; per-leg realized P&L via
+  the Phase 3 engine; transactional application; balance reconciliation — partial closes credit the
+  balance directly, full close recomputes from rows (a double-count was caught by the integration
+  test and fixed; the worked example pins balance 10 196.50 exactly).
+- **Analytics** (`src/lib/forex-analytics/`, 9 modules): pinned formulas (BE epsilon, PF-infinite
+  flag, R from recorded values, realized-curve drawdown), 12-dimension breakdowns each carrying
+  sample size + LOW-n flag, DST-aware sessions (Phase 22 classifier reused + custom user-TZ
+  windows), quality-vs-outcome cross-tab (winners can score low, losers high), threshold-gated
+  insights, currency-safe portfolio (missing rates → separate native buckets, never summed).
+- **Security**: ownership-scoped everywhere (cross-user read/update/close/analytics/archive all
+  denied in tests), Zod-validated actions, transactional closes, attachments behind an
+  ownership-checked route (foreign id → 404; MIME/size allow-list; no public read path).
+- **Frontend**: `/app/forex-journal` (filters, list, guided create, detail drawer with close/review/
+  attachments) + `/app/forex-analytics` (7 stats, 4 charts, 10 breakdown tables, sessions, quality,
+  insights, portfolio, assumptions panel) + 2 nav entries. Responsive; statuses never color-only.
+- **Known limitations**: realized-only equity curve until a market-data provider exists; R needs a
+  recorded planned risk; swap per execution; strategy rules are documentation. **Phase 6 NOT
+  started** — awaiting instruction.
