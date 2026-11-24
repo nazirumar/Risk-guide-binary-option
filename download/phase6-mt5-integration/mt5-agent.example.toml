@@ -1,0 +1,41 @@
+# RiskGuard MT5 Agent — example configuration.
+# Copy to mt5-agent.toml, fill in server_url + token, then: chmod 600 mt5-agent.toml
+# The MT5 account password stays HERE ONLY (never sent to RiskGuard).
+
+# RiskGuard base URL — MUST be https (the connection token travels in requests).
+server_url = "https://riskguard.example.com"
+
+# Connection token from the MT5 Connection Center (shown once at creation).
+token = "rgmt5_PASTE_YOUR_TOKEN_HERE"
+
+# Push cadence (the server also merges pushes idempotently — no data is lost).
+sync_interval_sec = 60
+
+# Historical deals pulled on the first run (incremental afterwards).
+history_days = 90
+
+# OHLC candles per symbol/timeframe per push.
+candle_limit = 500
+timeframes = ["M5", "M15", "H1", "H4", "D1"]
+
+# Broker symbol decoration mapping (§10). Examples:
+#   "suffix:.a" strips ".a" (EURUSD.a → EURUSD)
+#   "prefix:m"  strips "m"   (mEURUSD → EURUSD)
+#   "exact:EURUSD=EURUSDc" renames one exact symbol
+symbol_map_rules = []
+
+# HTTP behaviour
+request_timeout_sec = 30
+max_retries = 4
+retry_backoff_sec = 5.0
+retry_backoff_max_sec = 300.0
+
+# Terminal-managed auth (RECOMMENDED): leave the three below unset and keep
+# the MT5 terminal logged in. Only if the agent must log in itself:
+# mt5_login = 12345678
+# mt5_password = "terminal-password"
+# mt5_server = "BrokerName-MT5Server"
+
+# Logging
+log_level = "INFO"
+# log_file = "C:/RiskGuard/agent.log"
