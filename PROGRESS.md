@@ -1562,3 +1562,49 @@ configs were **not modified** in this phase. All findings verified against commi
 - **Status**: Phase 1 audit COMPLETE (all 10 acceptance criteria met — see
   FINAL_REPORT §14). Phase 2 must start at P0 (security fail-closed fixes, CI
   database) and P1-1 (migration-baseline heal) before any Forex work.
+
+---
+
+## Phase 2 — Multi-Market Core Architecture (2026-11-24)
+
+Shared-infrastructure phase. Binary behavior untouched: `trades.ts`, `risk-check.ts`,
+`src/lib/calc/*`, `src/lib/staking/*` are byte-identical to the Phase 1 audit commit.
+
+- **Market registry**: `src/lib/markets/registry.ts` — `BINARY_OPTIONS` + `FOREX` only,
+  capability matrix, Zod validation, strict account-market matching (legacy null-market
+  accounts resolve to BINARY_OPTIONS and reject forex).
+- **Account model (additive)**: `TradingAccount.market` (nullable), `leverage`,
+  `marginCurrency`, `equity`, `equityUpdatedAt`; create/update actions accept + audit
+  `market`. All legacy rows keep `market = null` ≡ BINARY_OPTIONS.
+- **Unified trade core**: `Trade.market` discriminator (default BINARY_OPTIONS, backfills
+  every legacy row), 1:1 `ForexTradeDetail` side table (lots/entry/exit/SL/TP/commission/
+  swap/R/riskAmount), `src/server/lib/trade-core.ts` discriminated-union mapper +
+  ownership-scoped loaders, `createForexTradeSchema` with direction-aware price sanity,
+  `createForexTradeAction` (OPEN positions only; conventions identical to the binary path).
+  Neutral-placeholder contract on forex spine rows (direction mirror, stake=risk snapshot,
+  payout=0, expiry=0) — tested.
+- **Risk engine contract**: `src/server/lib/risk/{contract,engine}.ts` — `evaluateTradeRisk`
+  WRAPS Phase 7 `evaluateRisk()` for every market (never bypasses), adds
+  `MARKET_NOT_ALLOWED`/`ACCOUNT_NOT_FOUND` blocks, structured `TradeRiskDecision`
+  (allowed/severity/reasonCodes/warnings/violatedRules/recommendedAction/
+  remainingRiskBudget/evaluatedAt) validated by Zod. Forex quantitative rules are Phase 3;
+  RiskProfile forex config columns reserved (nullable).
+- **Analytics contract**: `src/lib/analytics/*` — binary payout-statistics provider (reuses
+  the verified calc engine), forex price/P&L provider, `combineReports` with per-currency
+  buckets and a `mixedCurrencies` flag; payout stats and pip/R stats never cross markets.
+- **Migration**: `prisma/migrations/20261124120000_phase2_multi_market_core` — generated via
+  `prisma migrate diff` (offline), strictly additive, applied against a REAL PostgreSQL 16
+  seeded with binary data: **51/51 preservation checks passed** (row counts, balances,
+  trade rows byte-identical; legacy rows backfilled to BINARY_OPTIONS; new columns NULL;
+  zero FK orphans). `migration_lock.toml` → postgresql. M0 baseline heal still pending
+  (production-only step).
+- **Verification**: full suite **1220/1220 passed (55/55 files)** on real PostgreSQL —
+  includes the 190 cases CI cannot run without `DATABASE_URL` (CI fix stays backlog P0-4);
+  new DB-dependent tests skip cleanly in DB-less CI. `tsc --noEmit` clean; eslint 0 errors
+  (1 pre-existing warning); `next build` exit 0. Phase 1 independent math script re-run:
+  33/33.
+- **Docs**: `docs/architecture/` — MULTI_MARKET_ARCHITECTURE, MARKET_REGISTRY,
+  TRADING_ACCOUNT_MODEL, UNIFIED_TRADE_MODEL, RISK_ENGINE_CONTRACT, ANALYTICS_CONTRACT,
+  PHASE_2_IMPLEMENTATION_REPORT (full 12-item report + acceptance self-assessment).
+- **Status**: Phase 2 COMPLETE (13/13 acceptance criteria — see implementation report §10).
+  Phase 3 (forex calculation engine + close flows) NOT started, per instructions.

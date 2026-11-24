@@ -49,6 +49,23 @@ enum TradeResult {
   OPEN
 }
 
+// Phase 2 (multi-market) — which market a trade (or account) belongs to.
+// Every existing row becomes BINARY_OPTIONS via the default, so the migration
+// is purely additive and no legacy data is reinterpreted.
+enum Market {
+  BINARY_OPTIONS
+  FOREX
+}
+
+// Phase 2 (multi-market) — forex-only direction. Binary keeps TradeDirection
+// (CALL/PUT) on the Trade spine; forex direction lives on ForexTradeDetail and
+// is mirrored onto Trade.direction (LONG→CALL, SHORT→PUT) only because the
+// spine column is NOT NULL and must stay untouched for legacy rows.
+enum ForexDirection {
+  LONG
+  SHORT
+}
+
 enum TradeEmotion {
   CALM
   CONFIDENT
@@ -430,6 +447,21 @@ model TradingAccount {
   /// by `trackHighWaterMark()` whenever the Withdrawal page or dashboard reads
   /// the status for a HIGH_WATER_MARK-baseline rule. null = not yet tracked.
   highWaterMark   Decimal?
+  /// Phase 2 (multi-market): dedicated market for this account.
+  /// null = unrestricted/legacy account (resolveAccountMarket treats it as
+  /// BINARY_OPTIONS — every pre-Phase-2 account is binary). FOREX accounts
+  /// gate forex trade creation; BINARY_OPTIONS accounts gate forex out.
+  market          Market?
+  /// Phase 2 (multi-market): forex-only account configuration. Null for
+  /// binary accounts. Leverage is informational until the Phase 3 forex
+  /// engine consumes it (no margin math in Phase 2).
+  leverage        Int?
+  marginCurrency  String?
+  /// Phase 2: floating equity snapshot. Only populated for markets whose
+  /// registry capabilities include supportsEquity (FOREX); binary accounts
+  /// leave it null — currentBalance remains the single source of truth.
+  equity          Decimal?
+  equityUpdatedAt DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -516,6 +548,10 @@ model Trade {
   tradingAccountId String
   strategyId       String?
 
+  // Phase 2 (multi-market): discriminator. Default BINARY_OPTIONS means the
+  // migration backfills every legacy row without touching any other column.
+  market           Market         @default(BINARY_OPTIONS)
+
   asset            String
   direction        TradeDirection
   stake            Decimal       
@@ -557,6 +593,10 @@ model Trade {
   strategy        Strategy?      @relation(fields: [strategyId], references: [id], onDelete: SetNull)
   importBatch     ImportBatch?   @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   tiltEvents     TiltEvent[]
+  /// Phase 2 (multi-market): 1:1 forex specifics. Binary trades have no
+  /// detail row; forex trades always do. See ForexTradeDetail for why the
+  /// binary-native columns above are neutral placeholders on forex rows.
+  forexDetail   ForexTradeDetail?
 
   @@index([userId, openedAt])
   @@unique([userId, source, externalId])
@@ -564,6 +604,55 @@ model Trade {
   @@index([userId, result])
   @@index([userId, asset])
   @@index([strategyId])
+  @@index([market, openedAt])
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// ForexTradeDetail — Phase 2 (multi-market). All forex-specific trade data in
+// a 1:1 side table, so the shared Trade spine keeps its binary-native columns
+// untouched and legacy rows are never reinterpreted. Realized P/L still lands
+// on Trade.profitLoss (Decimal, account currency) so the balance engine,
+// analytics and discipline scoring keep working unchanged.
+//
+// Phase 2 scope: open-position records + market-specific validation. The forex
+// calculation engine (pip value, position sizing, margin, close P/L) is
+// deliberately NOT implemented until Phase 3 — see
+// docs/architecture/UNIFIED_TRADE_MODEL.md.
+// ──────────────────────────────────────────────────────────────────────────────
+
+model ForexTradeDetail {
+  id          String         @id @default(cuid())
+  tradeId     String         @unique
+  trade       Trade          @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  direction   ForexDirection
+  /// Volume in standard lots (0.01 = micro lot). NUMERIC(12,2) — lot steps.
+  volumeLots  Decimal        @db.Decimal(12, 2)
+  /// Prices NUMERIC(18,8): 5-digit majors, 3-digit JPY pairs, metals fit too.
+  entryPrice  Decimal        @db.Decimal(18, 8)
+  exitPrice   Decimal?       @db.Decimal(18, 8)
+  stopLoss    Decimal?       @db.Decimal(18, 8)
+  takeProfit  Decimal?       @db.Decimal(18, 8)
+  /// Observed pip movement at close (Float — derived statistic, not money).
+  pipsMoved   Float?
+  /// Commission + swap in ACCOUNT currency (signed: swap may be negative).
+  commission  Decimal        @default(0) @db.Decimal(18, 2)
+  swap        Decimal        @default(0) @db.Decimal(18, 2)
+  /// R-multiple (realized P/L ÷ planned risk) and the planned risk amount in
+  /// account currency. Populated by the Phase 3 engine at close; nullable now.
+  rMultiple   Float?
+  riskAmount  Decimal?       @db.Decimal(18, 2)
+  /// Optional link to the Instrument row (bid/ask + spec source). SetNull so
+  /// deleting an instrument never deletes trade history.
+  instrumentId String?
+  instrument  Instrument?    @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+  /// "MANUAL" | "SL" | "TP" | ... — why the position closed. null while open.
+  closeReason String?
+  exitAt      DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([instrumentId])
+  @@index([direction])
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -591,6 +680,16 @@ model RiskProfile {
   stakeEscalationFactor Decimal? // default 1.5 — multiplier vs median stake
   maxTradesPerHour     Int?      // default 6 — rapid trading threshold
   lockoutEnabled           Boolean   @default(true)
+  // ── Phase 2 (multi-market): forex-specific risk extensions. All nullable —
+  // they gate NOTHING in Phase 2 (the forex risk rule-set ships in Phase 3
+  // per docs/architecture/RISK_ENGINE_CONTRACT.md) and every existing profile
+  // keeps its exact current semantics.
+  forexRiskPerPositionPercent    Decimal?  // max risk per forex position, % of balance
+  forexMaxTotalOpenRiskPercent   Decimal?  // max Σ open-position risk, % of balance
+  forexMinMarginLevelPercent     Decimal?  // floor for equity/margin, %
+  forexMaxLeverage               Int?      // account-level cap
+  forexRequireStopLoss           Boolean   @default(true)
+  forexMaxOpenPositions          Int?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
@@ -1266,11 +1365,23 @@ model Instrument {
   pipSize   Float
   isActive  Boolean  @default(true)
   isMajor   Boolean  @default(false)
+  // ── Phase 2 (multi-market): forex trading spec. All nullable — the market
+  // data pipeline keeps its current shape and the seeding worker backfills
+  // these for forex instruments. Not consumed by any calculation in Phase 2.
+  contractSize    Float?
+  volumeMin       Float?
+  volumeMax       Float?
+  volumeStep      Float?
+  commissionPerLot Float?
+  swapLong        Float?
+  swapShort       Float?
+  digits          Int?
   candles   Candle[]
   hourlyStats HourlyVolatilityStat[]
   marketCondition MarketCondition?
   brokerMaps BrokerInstrumentMap[]
   marketFavorites MarketFavorite[]
+  forexTradeDetails ForexTradeDetail[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

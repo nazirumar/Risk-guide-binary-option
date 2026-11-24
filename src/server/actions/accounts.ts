@@ -114,6 +114,8 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
     currency: String(formData.get("currency") ?? "").toUpperCase(),
     type: formData.get("type"),
     startingBalance: Number(formData.get("startingBalance") ?? 0),
+    // Phase 2 (multi-market): absent → unrestricted/legacy (null in DB).
+    market: formData.get("market") || undefined,
   });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -142,6 +144,7 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
         type: parsed.data.type,
         startingBalance: starting,
         currentBalance: starting,
+        market: parsed.data.market ?? null,
       },
     });
     // Recompute (no-op at this point: no transactions, no trades, will equal `starting`).
@@ -160,6 +163,7 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
           currency: a.currency,
           type: a.type,
           startingBalance: starting.toString(),
+          market: a.market,
         },
       },
     });
@@ -204,6 +208,10 @@ export async function updateTradingAccountAction(formData: FormData): Promise<Ac
     startingBalance: formData.get("startingBalance")
       ? Number(formData.get("startingBalance"))
       : undefined,
+    // Phase 2 (multi-market): absent → unchanged (undefined). Setting a
+    // market key pins the account's dedicated market (update-only, cannot
+    // be cleared back to unrestricted from here).
+    market: formData.get("market") || undefined,
   });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -219,6 +227,7 @@ export async function updateTradingAccountAction(formData: FormData): Promise<Ac
   if (parsed.data.broker !== undefined) updates.broker = parsed.data.broker;
   if (parsed.data.currency !== undefined) updates.currency = parsed.data.currency;
   if (parsed.data.type !== undefined) updates.type = parsed.data.type;
+  if (parsed.data.market !== undefined) updates.market = parsed.data.market;
   let startingChanged = false;
   if (parsed.data.startingBalance !== undefined) {
     updates.startingBalance = new Decimal(parsed.data.startingBalance).toDecimalPlaces(2);

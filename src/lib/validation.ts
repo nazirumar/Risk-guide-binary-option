@@ -6,6 +6,7 @@
  * special char. Same rules applied everywhere a password is created or changed.
  */
 import { z } from "zod";
+import { marketKeySchema } from "@/lib/markets/registry";
 
 const passwordShape = z
   .string()
@@ -148,6 +149,10 @@ export const createTradingAccountSchema = z.object({
     .number()
     .min(0, "Starting balance cannot be negative")
     .max(10_000_000, "Starting balance is too large"),
+  // Phase 2 (multi-market): optional dedicated market. Absent/undefined keeps
+  // the account unrestricted (null in DB) — every legacy account behaves
+  // exactly as before. "FOREX" pins the account to forex journaling.
+  market: marketKeySchema.optional(),
 });
 
 export const updateTradingAccountSchema = createTradingAccountSchema.partial({
@@ -250,6 +255,120 @@ export const bulkDeleteTradesSchema = z.object({
     .array(z.string().min(1))
     .min(1, "Select at least one trade")
     .max(500, "Max 500 at a time"),
+});
+
+// ─── Phase 2: Multi-market — forex trade validation ─────────────────────
+//
+// The forex calculation engine (pip value, position sizing, close P/L) is
+// Phase 3 scope. Phase 2 validates and stores OPEN forex positions with their
+// market-specific details; see docs/architecture/UNIFIED_TRADE_MODEL.md.
+// Direction prices follow market convention: a LONG's stop loss sits below
+// entry and take profit above; a SHORT mirrors that.
+
+export const forexDirectionSchema = z.enum(["LONG", "SHORT"]);
+
+const finiteNumber = (message: string) =>
+  z.number({ message }).refine((v) => Number.isFinite(v), message);
+
+export const createForexTradeSchema = z
+  .object({
+    tradingAccountId: z.string().min(1),
+    asset: z.string().min(1, "Symbol is required").max(50, "Symbol is too long"),
+    direction: forexDirectionSchema,
+    volumeLots: finiteNumber("Volume must be a number")
+      .refine((v) => v >= 0.01, "Volume must be at least 0.01 lots (one micro lot)")
+      .refine((v) => v <= 1000, "Volume is too large (max 1000 lots)"),
+    entryPrice: finiteNumber("Entry price must be a number").refine(
+      (v) => v > 0 && v < 1_000_000_000,
+      "Entry price must be a positive price",
+    ),
+    stopLoss: finiteNumber("Stop loss must be a number")
+      .refine((v) => v > 0 && v < 1_000_000_000, "Stop loss must be a positive price")
+      .optional()
+      .nullable(),
+    takeProfit: finiteNumber("Take profit must be a number")
+      .refine((v) => v > 0 && v < 1_000_000_000, "Take profit must be a positive price")
+      .optional()
+      .nullable(),
+    // Signed money values in ACCOUNT currency. Swap is frequently negative.
+    commission: finiteNumber("Commission must be a number")
+      .refine((v) => v >= 0 && v < 1_000_000, "Commission cannot be negative")
+      .optional()
+      .nullable(),
+    swap: finiteNumber("Swap must be a number")
+      .refine((v) => Math.abs(v) < 1_000_000, "Swap is out of range")
+      .optional()
+      .nullable(),
+    riskAmount: finiteNumber("Risk amount must be a number")
+      .refine((v) => v >= 0 && v < 10_000_000, "Risk amount is out of range")
+      .optional()
+      .nullable(),
+    instrumentId: z.string().min(1).optional().nullable(),
+    strategyId: z.string().optional().nullable(),
+    timeframe: z.string().max(20).optional().nullable(),
+    emotion: tradeEmotionSchema.optional().nullable(),
+    followedPlan: z.boolean().default(true),
+    setupNotes: z.string().max(2000, "Notes too long").optional().nullable(),
+    screenshotUrl: z.string().max(10_000_000).optional().nullable(),
+    tags: z.array(z.string().max(50)).max(20, "Max 20 tags").default([]),
+    entryReason: z.string().max(500, "Reason is too long").optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const entry = data.entryPrice;
+    const checks = [
+      { field: "stopLoss" as const, value: data.stopLoss },
+      { field: "takeProfit" as const, value: data.takeProfit },
+    ];
+    for (const { field, value } of checks) {
+      if (value === undefined || value === null) continue;
+      if (value === entry) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: `${field === "stopLoss" ? "Stop loss" : "Take profit"} cannot equal the entry price.`,
+        });
+        continue;
+      }
+      if (data.direction === "LONG" && field === "stopLoss" && value >= entry) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Stop loss must be below the entry price for a LONG position.",
+        });
+      }
+      if (data.direction === "LONG" && field === "takeProfit" && value <= entry) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Take profit must be above the entry price for a LONG position.",
+        });
+      }
+      if (data.direction === "SHORT" && field === "stopLoss" && value <= entry) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Stop loss must be above the entry price for a SHORT position.",
+        });
+      }
+      if (data.direction === "SHORT" && field === "takeProfit" && value >= entry) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Take profit must be below the entry price for a SHORT position.",
+        });
+      }
+    }
+  });
+
+/** Binary trade validation regression guard — the Phase 5 contract must not
+ *  drift when multi-market schemas land next to it. */
+export const binaryTradeContractSchema = createTradeSchema.pick({
+  tradingAccountId: true,
+  asset: true,
+  direction: true,
+  stake: true,
+  payoutPercent: true,
+  expiryMinutes: true,
 });
 
 // ─── Phase 7: Risk Rules + Lockouts ──────────────────────────────────────
