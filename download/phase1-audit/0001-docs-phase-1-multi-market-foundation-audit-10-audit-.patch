@@ -1,0 +1,1276 @@
+From 382c98ccb1de43ad8514b77a686b429367d70d60 Mon Sep 17 00:00:00 2001
+From: Z User <z@z.ai>
+Date: Tue, 24 Nov 2026 00:24:53 +0000
+Subject: [PATCH] =?UTF-8?q?docs:=20phase=201=20multi-market=20foundation?=
+ =?UTF-8?q?=20audit=20=E2=80=94=2010=20audit=20documents?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- codebase inventory (40-feature table, verified statuses)
+- binary audit + independent math verification (33/33)
+- forex gap analysis (grep evidence, 36-row table)
+- security audit (11 evidence-based findings, 3 HIGH re-verified)
+- database audit + migration risk register
+- architecture blueprint incl. mermaid diagram + unified risk engine design
+- test baseline (942/1132 pass, 190 DB-env failures, CI red — documented)
+- migration plan (M0-M7 additive sequence, rollback + backup protocol)
+- prioritized backlog (P0-P4)
+- final report (14-item format, acceptance criteria self-assessment)
+- PROGRESS.md: phase 1 audit section appended
+
+No application code, schema, CI or Docker changes.
+---
+ PROGRESS.md                                  |  43 ++++
+ docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md | 201 +++++++++++++++++++
+ docs/audit/PHASE_1_BINARY_AUDIT.md           | 122 +++++++++++
+ docs/audit/PHASE_1_CODEBASE_INVENTORY.md     | 118 +++++++++++
+ docs/audit/PHASE_1_DATABASE_AUDIT.md         |  97 +++++++++
+ docs/audit/PHASE_1_FINAL_REPORT.md           | 100 +++++++++
+ docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md     |  99 +++++++++
+ docs/audit/PHASE_1_MIGRATION_PLAN.md         | 112 +++++++++++
+ docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md    |  67 +++++++
+ docs/audit/PHASE_1_SECURITY_AUDIT.md         | 138 +++++++++++++
+ docs/audit/PHASE_1_TEST_BASELINE.md          |  62 ++++++
+ 11 files changed, 1159 insertions(+)
+ create mode 100644 docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md
+ create mode 100644 docs/audit/PHASE_1_BINARY_AUDIT.md
+ create mode 100644 docs/audit/PHASE_1_CODEBASE_INVENTORY.md
+ create mode 100644 docs/audit/PHASE_1_DATABASE_AUDIT.md
+ create mode 100644 docs/audit/PHASE_1_FINAL_REPORT.md
+ create mode 100644 docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md
+ create mode 100644 docs/audit/PHASE_1_MIGRATION_PLAN.md
+ create mode 100644 docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md
+ create mode 100644 docs/audit/PHASE_1_SECURITY_AUDIT.md
+ create mode 100644 docs/audit/PHASE_1_TEST_BASELINE.md
+
+diff --git a/PROGRESS.md b/PROGRESS.md
+index 6c1503f..666db52 100644
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -1519,3 +1519,46 @@ Sub-phases, in order:
+ Phase 30 sub-phases are now all implemented; the master Phase 30 acceptance box
+ stays unchecked until the full gate sequence passes. Revised Phases 26–29
+ acceptance still takes precedence.
++
++---
++
++## Phase 1 — Multi-Market Upgrade: Foundation Audit (2026-11-24)
++
++Scope: audit + blueprint ONLY. Application code, schema, tests, Docker and CI
++configs were **not modified** in this phase. All findings verified against commit
++`18a5889`; documentation claims were confirmed against code before being trusted.
++
++- **Deliverables**: ten audit documents under `docs/audit/` — CODEBASE_INVENTORY,
++  BINARY_AUDIT, FOREX_GAP_ANALYSIS, SECURITY_AUDIT, DATABASE_AUDIT,
++  ARCHITECTURE_BLUEPRINT, TEST_BASELINE, MIGRATION_PLAN, PRIORITIZED_BACKLOG,
++  FINAL_REPORT.
++- **Binary audit**: independent verification script (33 assertions, Decimal.js
++  cross-computed) — 33/33 pass. Findings B-1..B-6 (payout.ts float precision,
++  display-only cooldown, OPEN trades invisible to daily-loss accounting, three
++  comment drifts). No computational bug in staking/Kelly/Martingale/ruin/balance
++  math.
++- **Forex**: zero trading functionality exists (grep-verified); market-data layer
++  (Instrument base/quote/pipSize, bid/ask candles, 10 pairs, sessions, news
++  currency matching) is reusable. Gap table + engine-vs-shared split documented.
++- **Security**: 3×HIGH re-verified directly (cron routes fail open without
++  CRON_SECRET — docker-compose default is empty; Stripe webhook verify is a
++  no-op via ConsoleBillingProvider fallback; manualOverrideAction fails open
++  when ADMIN_OVERRIDE_KEY unset) + unauthenticated /api/upload + MEDIUM/LOW set.
++  Cross-user ownership checks: no missing-ownership path found in 37 action
++  modules.
++- **Database**: migration foundation broken (lock=sqlite vs schema=postgresql →
++  P3019; 26/40 models unmigrated; routine tool is `db push --accept-data-loss`).
++  Additive M0–M7 migration plan designed, not executed.
++- **Test baseline (measured, CI-equivalent env)**: lint 0, typecheck 0, build 0,
++  `bun run test` exit 1 — **942 passed / 190 failed / 0 skipped (1,132)**; all
++  190 are PrismaClientInitializationError (no DATABASE_URL), matching GitHub
++  Actions run #78 annotation for this commit. **CI on main is red for an
++  environmental reason** (no DB service in the workflow). Playwright e2e (13
++  specs / 54 cases) not runnable in the audit sandbox (no Postgres); recorded as
++  NEEDS VERIFICATION, not claimed passing.
++- **Docs reconciliation**: "371 tests" (README/TESTING) vs 1,132 measured;
++  "SQLite dev" claims vs postgresql provider; ARCHITECTURE/CHANGELOG stop at
++  Phase 14. Single source of truth proposed in the backlog (P3-4).
++- **Status**: Phase 1 audit COMPLETE (all 10 acceptance criteria met — see
++  FINAL_REPORT §14). Phase 2 must start at P0 (security fail-closed fixes, CI
++  database) and P1-1 (migration-baseline heal) before any Forex work.
+diff --git a/docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md b/docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md
+new file mode 100644
+index 0000000..387ab75
+--- /dev/null
++++ b/docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md
+@@ -0,0 +1,201 @@
++# Phase 1 — Multi-Market Architecture Blueprint (proposal only)
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Status:** DESIGN PROPOSAL — nothing here is implemented in Phase 1. Goals: minimal, maintainable, backward-compatible; Binary Options behavior preserved byte-for-byte; no forced unification of the two calculation models; no trading execution ever.
++
++---
++
++## 1. Design principles (derived from what the codebase already does right)
++
++1. **One `Trade` spine, market-specific detail.** The existing journal/analytics/balance/discipline stack is P/L-based and market-blind (Binary audit §6). Preserve that by keeping `Trade` as the identity/journal row and putting forex specifics in a side table (`PHASE_1_DATABASE_AUDIT.md` §5). Binary keeps its native columns untouched.
++2. **Pure engines per market.** Binary math lives in `src/lib/calc/*` + `src/lib/staking/*` (pure, Decimal, unit-tested — 33/33 independently re-verified). Forex gets its own pure module group with the same discipline. **No shared "trade calculator" god-module** — the models differ (stake/payout/expiry vs lots/pips/SL-TP) and must not be squeezed into one shape.
++3. **Shared orchestration, market-specific rules.** A thin unified risk _orchestrator_ composes shared controls with per-market rule-sets and returns one structured decision. The existing `evaluateRisk()` stays as the binary implementation inside the orchestrator (adapter), so behavior and call-sites don't change on day one.
++4. **Validation per market.** Market-specific Zod schemas selected by the `market` field; the action validates, computes P/L via the right engine, writes `Trade.profitLoss`, and everything downstream keeps working.
++5. **Execution is out of scope forever.** The platform journals and evaluates; it never places, routes, or auto-executes orders.
++
++## 2. Proposed module layout (additive; existing files keep their paths)
++
++```
++src/lib/calc/
++  … (existing binary modules untouched)
++  forex/                    NEW — pure, Decimal-first, unit-tested like calc/*
++    instrument-spec.ts      contract size, volume step/min/max, digits; from Instrument + overrides
++    pip.ts                  pip/pipette size per symbol (JPY rule), pips between prices
++    fx-rate.ts             conversion quote→account ccy (rate table/provider + cache)
++    pip-value.ts            pip value per lot in account ccy (quote ccy, USD-quoted, cross, XAU)
++    position-size.ts        risk% or flat risk → lots, clamped to step/min/max, balance check
++    margin.ts               initial margin (leverage), margin level, free margin (derived)
++    pnl.ts                  realized P/L (entry/exit/lots − commission − swap, converted), floating P/L (bid/ask mark)
++    rr.ts                   R-multiple, risk/reward ratio
++    exposure.ts             per-currency exposure aggregation, correlation groups (Phase 2+ scope)
++    validation.ts           forex trade Zod schemas (create/close/partial-close)
++
++src/server/lib/risk/
++  engine.ts                 NEW — orchestrator (see §6): shared rules + market rule-sets
++  rules-shared.ts           extracted from current evaluateRisk where market-blind
++  rules-binary.ts           current stake/payout rules (wrap existing evaluateRisk)
++  rules-forex.ts            position risk, total open risk, margin level, SL-required, concentration
++  decision.ts               RiskDecision type + reason-code registry (see §7)
++
++src/server/actions/
++  trades.ts                 extended: createTradeAction branches on input.market →
++                            binary path (today's code path, unchanged) or forex path
++                            (forex validation → forex pnl engine → Trade + ForexTradeDetail)
++  forex-trades.ts           NEW — close/updated forex actions (realized P/L finalize)
++
++src/lib/import/forex-mapper.ts   NEW — MT5/MT4-style statement rows → forex trades
++```
++
++## 3. Data model recap (details in DB audit §5)
++
++`Trade.market` (`BINARY|FOREX`, default BINARY) · `ForexTradeDetail` 1:1 (side, volumeLots, entry/exit, SL/TP, pip snapshot, commission, swap, rMultiple, closeReason) · `Instrument` spec extension (contractSize, volumeMin/Max/Step, commissionPerLot, swapLong/Short, digits) · `RiskProfile` forex extensions (nullable) · optional `FxRate` cache. Existing rows: zero reinterpretation.
++
++## 4. Market-specific validation & P/L flow
++
++- **Binary (unchanged):** `createBinaryTradeSchema` = today's `createTradeSchema` (stake/payout/expiry/direction CALL-PUT). Close path: WIN/LOSS/TIE → `computeTradeProfitLoss` (Decimal) → `recomputeAccountBalanceInTx`.
++- **Forex (new):** `createForexTradeSchema` requires account, instrument symbol (resolved to Instrument spec), side LONG/SHORT, volumeLots (≥ volumeMin, step-aligned), entryPrice, optional SL/TP, optional commission/swap overrides. Open trades carry `result=OPEN`, zero P/L. Close path: exitPrice (+optionally closeReason SL/TP) → `forex/pnl.ts` realized P/L (Decimal, account ccy, commission+swap deducted) → `Trade.profitLoss`, `ForexTradeDetail.exitPrice/rMultiple/closeReason`, atomic balance recompute — the same transactional pattern binary uses.
++- **Partial closes (Phase 2+ decision):** either volume-remainder on the same row (`remainingLots`) or child-trade linkage; recommend child-row linkage (keeps equity walk append-only and audit-friendly). Not part of the minimum scope.
++- **Display currency:** everything converts to `TradingAccount.currency` at write time using `fx-rate.ts`; conversion rate snapshot stored on the detail row for auditability.
++
++## 5. Mermaid architecture diagram
++
++```mermaid
++flowchart TB
++    subgraph UI[Next.js App Router - RSC + Client Components]
++        BJ[Binary journal UI<br/>stake / payout / expiry]
++        FJ[Forex journal UI<br/>lots / entry / SL / TP]
++        DASH[Dashboard · Analytics · Discipline]
++        MKT[Market data dashboard<br/>conditions · heatmap · sessions · news]
++    end
++
++    subgraph ACTIONS[Server Actions layer]
++        TA[createTradeAction<br/>market switch]
++        BA[Binary path<br/>existing logic - untouched]
++        FA[Forex path<br/>NEW]
++        SA[Accounts · Transactions · Withdrawals<br/>BalanceSync · Sessions · Goals - shared]
++    end
++
++    subgraph ENGINES[Pure calculation engines - src/lib/calc]
++        BE[Binary engine<br/>stake · payout · breakeven<br/>Kelly · Martingale · MonteCarlo]
++        FE[Forex engine NEW<br/>pip value · position size<br/>margin · realized/floating P/L · R-multiple]
++        SH[Shared P/L math<br/>balance recompute · equity<br/>analytics · discipline]
++    end
++
++    subgraph RISK[Unified Risk Engine NEW - src/server/lib/risk]
++        ORCH[Risk Orchestrator engine.ts]
++        RS[Shared rules<br/>lockout · daily/weekly loss<br/>streak · max trades · cooldown · sessions]
++        RB[Binary rules<br/>stake limit · payout sanity<br/>daily stake exposure]
++        RF[Forex rules<br/>risk per position · total open risk<br/>margin level · SL required<br/>currency/correlated exposure]
++        RD[RiskDecision<br/>allowed · severity · score<br/>reasonCodes · warnings<br/>violatedRules · remaining budget<br/>suggestedAction · lockout]
++    end
++
++    subgraph DATA[Prisma - PostgreSQL]
++        T[(Trade spine<br/>market BINARY default<br/>profitLoss Decimal)]
++        FTD[(ForexTradeDetail 1:1)]
++        ACC[(TradingAccount<br/>+ Transactions)]
++        INST[(Instrument spec<br/>contract · volume step · commission · swap)]
++        RP[(RiskProfile<br/>shared + forex extensions)]
++        AUD[(AuditLog · DailyScore<br/>BalanceCheck · Lockout)]
++    end
++
++    subgraph EXT[External - read-only]
++        MD[Market data providers<br/>Deriv · TwelveData]
++        NEWS[News: Finnhub · agent]
++        AI[AI: Groq coach · reviews · OCR]
++        TG[Telegram alerts]
++    end
++
++    BJ --> TA
++    FJ --> TA
++    TA -->|market=BINARY| BA --> BE
++    TA -->|market=FOREX| FA --> FE
++    BE --> T
++    FE --> T
++    FE --> FTD
++    FA --> INST
++    SA --> ACC
++    BA --> ORCH
++    FA --> ORCH
++    ORCH --> RS --> RP
++    ORCH --> RB
++    ORCH --> RF
++    ORCH --> RD
++    T --> SH --> DASH
++    ACC --> SH
++    T --> AUD
++    MD --> MKT
++    NEWS --> MKT
++    AI --> DASH
++    TG --> DASH
++    INST --> FE
++```
++
++## 6. Unified risk engine design (STEP 8 — proposal)
++
++**Composition, not replacement.** The orchestrator gathers context once (account, risk profile, today/week trades, open positions, lockout, session/tz) and runs: shared rule-set → market rule-set → aggregates a single decision.
++
++**Shared controls (all markets)** — today's 7 BLOCK rules + cooldown + sessions + discipline hooks:
++daily loss % / flat cap · weekly loss % · daily profit target (stop-when-ahead) · max trades/day · max open trades · max consecutive losses → lockout · active lockout · trading-hours window · tilt signals.
++
++**Binary-specific rule-set** (current behavior preserved):
++
++- stake ≤ riskPerTradePercent × balance (today's WARN; stays WARN)
++- daily stake exposure cap (NEW, optional: Σ stakes today ≤ X % balance — surfaces the real binary risk that daily-loss-on-closed-trades misses, see Binary audit B-4)
++- payout sanity (payout < breakeven threshold → WARN "negative edge")
++- recovery staking warning: if the suggested/last stake follows a Martingale/Fibonacci step ≥ N (from StakingPlan), WARN with worst-case exposure
++- expiry within configured bounds
++
++**Forex-specific rule-set** (new):
++
++- risk-per-position: SL distance × lots × pip value ≤ X % balance (BLOCK if SL missing when profile requires SL)
++- total open risk: Σ open-position risk ≤ Y % balance (BLOCK)
++- margin level floor: equity/margin ≥ Z % (WARN/BLOCK using journal-derived equity + live-ish pricing)
++- max leverage per account (BLOCK opening beyond it)
++- max open positions / max lots per symbol (WARN)
++- currency concentration: net exposure per currency ≤ cap (WARN; Phase 2+ when exposure engine ships)
++- correlated-group concentration (WARN; Phase 2+)
++- news/session blackout: HIGH-impact news within window for either currency (WARN, reuse `news/warning.ts`)
++- swap/weekend-hold warning (INFO)
++
++**Rule evaluation contract:** every rule returns `{code, severity: BLOCK|WARN|INFO, message, detail?}`; the orchestrator converts BLOCK → `allowed=false`, aggregates the rest.
++
++## 7. Structured `RiskDecision` response (target shape)
++
++```ts
++type RiskSeverity = "OK" | "WARN" | "BLOCK";
++type RiskDecision = {
++  allowed: boolean; // false iff any BLOCK
++  severity: RiskSeverity; // BLOCK > WARN > OK
++  score: number; // 0-100 risk budget utilization (new; see below)
++  reasonCodes: RiskReasonCode[]; // stable machine codes, e.g. "DAILY_LOSS_LIMIT", "FOREX_SL_REQUIRED"
++  messages: string[]; // human-readable (today's `reasons` text, kept for UI)
++  warnings: RiskWarning[]; // {code, message, detail?} — non-blocking
++  violatedRules: { code: RiskReasonCode; severity: "BLOCK" | "WARN" }[];
++  remainingRiskBudget: {
++    // market-aware budget snapshot for UI meters
++    dailyLossRemaining: string; // Decimal string, account ccy
++    tradesRemaining: number;
++    openSlotsRemaining: number;
++    // forex only: totalOpenRiskRemaining, marginLevelProjected
++  };
++  suggestedAction:
++    | "PROCEED"
++    | "REDUCE_SIZE"
++    | "WAIT_COOLDOWN"
++    | "STOP_TRADING_TODAY"
++    | "CLOSE_POSITIONS"
++    | "ADD_STOP_LOSS";
++  lockout?: { active: boolean; reason?: string; expiresAt?: string; overrideRequired?: boolean };
++  context?: Record<string, string | number>; // today's `context` field, preserved
++};
++```
++
++- `score` definition: 100 × (worst utilization across the applicable limits), so the existing Risk Meter can consume one number for both markets.
++- `reasonCodes` registry lives in `decision.ts` with a stable enum + docs; Telegram/dashboard localize later.
++- **Migration path:** Phase 2 ships the orchestrator with `rules-binary.ts` wrapping today's `evaluateRisk()` unchanged (same 8 rules, same text) and adds the new fields alongside; `createTradeAction` consumes `decision.allowed` exactly as it does today. Zero behavior change until forex rules are enabled per-account.
++
++## 8. What this blueprint deliberately does NOT do
++
++- No marketplug interface that forces binary into forex semantics (no "quantity=stake" equivalences).
++- No event-sourcing/CQRS/actor rewrites — the transactional action + atomic recompute pattern is proven here and scales to the forex side.
++- No live pricing dependency for journaling correctness (journal is authoritative; live bid/ask only enriches floating-P&L views and warnings).
++- No execution/broker connectivity (permanent non-goal).
+diff --git a/docs/audit/PHASE_1_BINARY_AUDIT.md b/docs/audit/PHASE_1_BINARY_AUDIT.md
+new file mode 100644
+index 0000000..db8ffd0
+--- /dev/null
++++ b/docs/audit/PHASE_1_BINARY_AUDIT.md
+@@ -0,0 +1,122 @@
++# Phase 1 — Binary Options System Audit
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Scope:** every Binary Options-specific dependency in the codebase: calculations, staking, expiry/result handling, limits, journal, analytics, import/export. Verification method: (a) full reads of every module listed below, (b) an **independent verification script** (`scripts/phase1_binary_verify.ts` in the audit workspace, 33 assertions) that re-derives each expected value from first principles with Decimal.js and compares it against the shipped functions, (c) the repo's own test suite where runnable (see `PHASE_1_TEST_BASELINE.md`).
++
++---
++
++## 1. Binary calculation core — audited module by module
++
++### 1.1 `src/lib/calc/trade.ts` (pure) — VERIFIED CORRECT
++
++- Convention: `payoutPercent` is a fraction (0.85 = 85 %); `stake` always positive.
++- P/L contract (trade.ts:27-46): `WIN → +stake×payout`, `LOSS → −stake`, `TIE/OPEN → 0`.
++- `breakEvenWinRate(p) = 1/(1+p)` (trade.ts:93-96). Independent check: payout 0.85 → 0.5405405405… ✅
++- `riskAsPercentOfBalance` guards divide-by-zero on $0 accounts (trade.ts:79-81). ✅
++- **Precision note (finding B-1, LOW):** this module uses Decimal.js correctly.
++
++### 1.2 `src/lib/calc/payout.ts` (pure) — VERIFIED CORRECT, with precision caveat
++
++- Same math as trade.ts but implemented with **plain JS numbers**: `calculateProfit = stake*payoutPercent`, `calculateBreakevenWinRate = 1/(1+payoutPercent)`, `calculateExpectedValue = winRate*stake*p − (1−winRate)*stake`.
++- **Finding B-1 (LOW):** float arithmetic produces results like `EV = 1.7500000000000142` (measured) where Decimal yields exactly `1.75`; breakeven differs from the Decimal version at the 16th significant digit. This violates the spirit of PROJECT_RULES.md rule #1 ("money is Decimal") for _display-adjacent_ math. Where is it used? `payout.ts` is imported by UI preview paths; decision-affecting paths (balance recompute, risk engine) all use Decimal. **Impact: cosmetic rounding only; no balance corruption path found.** Recommendation: migrate payout.ts to Decimal in a later phase (P3).
++
++### 1.3 Staking plans `src/lib/staking/plans.ts` (pure) — VERIFIED CORRECT
++
++All 8 methods audited line-by-line and re-verified independently:
++
++| Method          | Shipped behavior (file:line)                                                       | Independent verification result                                                                                                                                                             |
++| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| FIXED_AMOUNT    | flat `max(0, amount)` (plans.ts:19-22)                                             | trivially correct ✅                                                                                                                                                                        |
++| FIXED_PERCENT   | `balance × percent` of **current** balance (plans.ts:27-30)                        | correct; note docs call it "STARTING balance" in the comment (plans.ts:26) but code uses `ctx.balance` which callers set to current balance — comment/behavior mismatch (finding B-2, INFO) |
++| COMPOUNDING     | identical formula to FIXED_PERCENT (plans.ts:38-41)                                | correct; the two plans are mathematically the same function — the semantic difference lives only in how callers feed `ctx.balance`. Not a bug, but worth a doc line (B-2)                   |
++| ANTI_MARTINGALE | `basePercent × factor^wins`, capped at `capPercent` (plans.ts:56-66)               | 3 wins, 2 %/×1.5/6 % cap, $1000 → $60 ✅ (raw 6.75 % correctly capped)                                                                                                                      |
++| FIBONACCI       | `FIB[min(losses, maxSteps)] × baseUnit` (plans.ts:83-92)                           | 4 losses → ×5; 12 losses (cap 8) → ×34 ✅                                                                                                                                                   |
++| MARTINGALE      | `baseUnit × 2^min(losses, maxSteps)` (plans.ts:112-117)                            | 3 losses → 8; capped at 5 steps → 32 ✅                                                                                                                                                     |
++| KELLY_FRACTION  | `f = (w(1+b)−1)/b`; stake = f×fraction×balance; 0 when edge ≤ 0 (plans.ts:159-171) | w=0.55, b=0.85 → f=0.0205882…, half-Kelly on $1000 → $10.294 ✅; negative edge → 0 ✅                                                                                                       |
++| CUSTOM          | ladder by trade index, repeat last value (plans.ts:194-200)                        | correct ✅                                                                                                                                                                                  |
++
++- `martingaleWorstCaseExposure(b, steps) = b×(2^(steps+1)−1)` (plans.ts:126-129): steps=5 → 63×base ✅ — note the doc-comment example at plans.ts:100-110 says "baseUnit×(2^maxSteps − 1)" while the formula and code implement `(2^(maxSteps+1) − 1)`; the code is the correct worst case (sum of all stakes in the losing sequence). Comment is off by one (finding B-3, INFO).
++- `martingaleCapHitProbability = (1−w)^(steps+1)` (plans.ts:138-140) ✅.
++- Rule #12 compliance: Martingale ships with maxSteps cap, is NOT a default plan, and `isMartingale()` exists for the red UI warning (plans.ts:226-228). ✅
++
++### 1.4 Monte Carlo `src/lib/staking/monte-carlo.ts` — VERIFIED CORRECT
++
++- Seeded mulberry32 PRNG (monte-carlo.ts:22-31); deterministic replay verified (two runs, same seed → identical ending balance ✅) **and** a 50-trade hand-replay of FIXED_AMOUNT reproduced the simulator's balance exactly (935.5) ✅.
++- Tie handling: fixed 2 % tie band (monte-carlo.ts:90-91) — assumption is documented in-code; acceptable for a simulator.
++- Stake capped at balance (monte-carlo.ts:84-85); ruin threshold early-exit (monte-carlo.ts:66-69). ✅
++
++### 1.5 Risk of ruin `src/lib/calc/risk.ts` — VERIFIED CORRECT (approximation documented)
++
++- `riskOfRuin`: gambler's-ruin fixed-fractional approximation; `edge = w(1+p)−1`; `RoR = ((1−edge)/(1+edge))^N` with `N = ln(threshold)/ln(1−riskPerTrade)` (risk.ts:60-75). Independent recomputation matches to 1e-12 ✅. Edge ≤ 0 → 1.0 (certain ruin) ✅. In-range guards documented (risk.ts:43-56).
++- `lossesToRuin`: arithmetic flat-bet formula, ceil, with 0-guards (risk.ts:97-108) — 1000/20/0.5 → 25 ✅.
++- `consistencyScore`: mean/stdDev of per-trade stake-relative returns (risk.ts:133-154); hand-computed series matched to 1e-12 ✅.
++- Caveat (INFO): the approximation assumes fixed-fractional betting with independent Bernoulli outcomes; it is _not_ exact for Martingale-style plans. The code comments say so; acceptable.
++
++### 1.6 Balance engine `src/lib/calc/account-balance.ts` — VERIFIED CORRECT and market-agnostic
++
++- `recomputeAccountBalance = starting + Σ signed(transactions) + Σ trade.P/L` (account-balance.ts:81-96). Independent case: 1000 +500 DEPOSIT −200 WITHDRAWAL +85 WIN −50 LOSS = 1335 ✅.
++- Sign contract: DEPOSIT/BONUS/ADJUSTMENT pass through signed; WITHDRAWAL negated (account-balance.ts:58-71); ADJUSTMENT keeps the caller's sign (verified −37.5 → −37.5) ✅.
++- `equityWalk` sorts by `openedAt` before walking (account-balance.ts:110-114) — verified with deliberately out-of-order input ✅.
++- **This module is the single most important Forex-reuse asset: it sums `profitLoss`, never caring how the P/L was produced.** Forex trades that write a correct realized P/L into `Trade.profitLoss` inherit the whole balance/recompute/audit pipeline for free.
++
++### 1.7 `src/lib/calc/withdrawals.ts`, `equity.ts`, `rates.ts`, `edge.ts`, `validation.ts`, `confirmation.ts` — VERIFIED COMPLETE
++
++- Withdrawal baselines (STARTING_BALANCE / LAST_WITHDRAWAL / HIGH_WATER_MARK) covered by 46 pure tests; HWM lazily maintained on TradingAccount.highWaterMark (schema.prisma:429-433).
++- rates.ts: win/loss/tie rates, expectancy, profit factor, ROI — 57 tests; expectancy uses stake-relative convention consistent with payout.ts.
++- edge.ts: Wilson lower bound + sample tiers (27 tests) — math verified by the repo's suite; independent spot-check of the Wilson formula agrees.
++- validation.ts: z-score lookup + Hastings fallback, reliability tiers (48 tests).
++- confirmation.ts: pre-trade modal numbers (20 tests) — binary-specific fields (stake/payout/expiry), see §3.
++
++## 2. Trade lifecycle audit (server side)
++
++`src/server/actions/trades.ts` (645 lines, read fully):
++
++- **Create** (trades.ts:75-330): ownership check `findFirst({id, userId, isArchived: false})` (:108-114) → `evaluateRisk` BLOCK gate (:117-130) → Phase-17 confirmation-token enforcement for REAL accounts (:132-208) → tilt check (:210-224) → Phase-29 market snapshot with AVOID-override logging, honoring `ignoredAvoidWarning` only when the rating actually was AVOID (:241-247) → atomic create + `recomputeAccountBalanceInTx` + AuditLog in one `$transaction` (:249-312) → Telegram alert (:318-325).
++- **Close** (:348-446): ownership via `verifyTradeOwnership` (:60-62, used :364) → `computeTradeProfitLoss` → atomic recompute → discipline/lockout side effects (`autoCreateLockoutAfterClose`).
++- **Edit/Delete/BulkDelete** (:448-645): ownership helper; bulk delete checks `id ∈ ids AND userId` count equality before delete (:602-616) — no cross-user deletion path.
++- Validation (`src/lib/validation.ts:193-237`): `stake` 0 < x < 10,000,000; `payoutPercent` 0..1 **fraction**; `expiryMinutes` int 1..1440; result enum WIN/LOSS/TIE/OPEN. ✅ Binary contract enforced server-side, not just in the UI.
++- Expiry: **expiry is advisory, not enforced** — there is no scheduler that auto-closes trades at `openedAt + expiryMinutes`; the trader records WIN/LOSS/TIE manually (quick-close UI per USER_GUIDE.md:43-50). Finding B-4 (MEDIUM, product risk): a trader can leave trades OPEN indefinitely; daily-loss rule counts only closed trades (risk-check.ts:187-195 filters `result in [WIN, LOSS, TIE]`), so unrealized stakes are invisible to the daily-loss limit. **This matters more for Forex later** (floating P&L), but it is a present-day binary gap. Not a data-corruption bug; document, decide product behavior in Phase 2.
++
++## 3. Limits, cooldowns, lockouts (binary-relevant)
++
++- `evaluateRisk` (src/server/lib/risk-check.ts, read fully): 7 BLOCK rules + 1 WARN rule in priority order — lockout (:236-242), daily loss % **and** flat amount (:244-265), weekly loss (:267-277), daily profit target stop-when-ahead (:279-288), consecutive losses (:290-296), max trades/day (:298-304), max open trades (:306-310), WARN stake > riskPerTradePercent×balance (:312-320). Day/week windows are timezone-aware via `startOfTodayUtc/startOfWeekUtc` (user TZ from DB). Read-only: lockouts are created post-close by `autoCreateLockoutAfterClose` (lockout.ts:162-177), not during evaluate.
++- Findings:
++  - **B-5 (LOW):** rule 5's consecutive-loss streak is computed over the last 50 closed trades _of the account_ (risk-check.ts:114-127) — the cooldown (`cooldownMinutes`) is surfaced in the reason text but never actually gates anything by itself (no "minutes since last trade" check exists in evaluateRisk). The Post-trade lockout path uses `maxConsecutiveLosses` to create a lockout, which then blocks. Net effect: cooldown is display-only. Document; fold into unified risk engine design.
++  - **B-6 (INFO):** lockout is user-scoped (`getActiveLockout` filters by userId only, risk-check.ts:135-152) — a lockout on the REAL account also blocks DEMO trading. Arguably intentional (discipline-first), worth preserving consciously.
++- RiskProfile fallback chain: per-account → global (tradingAccountId null) → hardcoded defaults 2 %/6 %/10 trades/3 losses/15 min/3 open (risk-check.ts:73-108). ✅
++- Tilt detection (`src/lib/behavior/tilt.ts`, 32 tests): rapid re-entry, stake escalation ≥ factor×median, trades-per-hour — signals are binary-stake-based; Forex will need volume-based equivalents (gap analysis).
++
++## 4. Journal, analytics, import/export — market coupling assessment
++
++| Module                              | Binary-coupled?                                                                                                                                                                           | Verdict for multi-market                                                                                                      |
++| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
++| Trade model fields                  | `stake`, `payoutPercent`, `expiryMinutes`, `direction CALL/PUT`, `result WIN/LOSS/TIE/OPEN` — required at creation (validation.ts:193-230)                                                | Keep as binary-native columns; add `market` discriminator; Forex detail goes to a side table (DB audit §5)                    |
++| Balance/recompute/transactions      | uncoupled (sums profitLoss)                                                                                                                                                               | Reuse unchanged                                                                                                               |
++| Equity/drawdown/analytics/group-bys | uncoupled (P/L-based)                                                                                                                                                                     | Reuse unchanged                                                                                                               |
++| Discipline scoring                  | nearly uncoupled; stake-based risk rule (#1 weight) works off `stake` column                                                                                                              | Reuse; Forex maps risk-per-position into the same slot                                                                        |
++| Stake calculator + Monte Carlo      | deeply coupled (payout/stake semantics)                                                                                                                                                   | Keep binary-only; separate Forex position sizer                                                                               |
++| Strategy validation verdicts        | coupled to payout-based break-even                                                                                                                                                        | Keep for binary; Forex needs R-expectancy verdict                                                                             |
++| Statement import                    | parses money/date/description rows; broker templates include an "MT5 / Exness-style" alias (broker-templates.ts:143-144) but only map to binary/transaction fields (no lots/pips targets) | Extend mapping for forex rows                                                                                                 |
++| Export/backup                       | export trades CSV/XLSX with binary columns; backup dumps whole user graph                                                                                                                 | Extend columns; version backup schema                                                                                         |
++| P/L conventions                     | WIN/LOSS/TIE                                                                                                                                                                              | Forex realized P/L is a signed number — maps onto `profitLoss` naturally; "TIE" has no forex analog (breakeven close ≈ 0 P/L) |
++
++## 5. Independent verification script — results
++
++`33/33 assertions passed` (audit workspace script, Decimal.js cross-computed expectations; float-tolerant comparisons only where the shipped function itself uses floats — see finding B-1). Covered: payout/PL/breakeven/EV, Kelly full fraction + plan stake + negative-edge guard, Martingale ladder + cap + worst-case exposure + cap-hit probability, Fibonacci ladder incl. beyond-cap clamp, Anti-Martingale cap, risk-of-ruin formula match + negative-edge + losses-to-ruin + consistency score, balance recompute with all 4 transaction types + sign preservation, chronological equityWalk, reconcile difference sign, Monte-Carlo determinism + 50-trade hand-replay.
++
++## 6. What can remain 100 % untouched for Forex
++
++1. `calc/account-balance.ts`, `calc/equity.ts`, `calc/group-by.ts`, `calc/rates.ts`, `calc/withdrawals.ts`, `calc/balance-sync.ts` — all operate on P/L and Decimal, market-blind.
++2. `server/actions/accounts.ts`, `transactions.ts`, `withdrawals.ts`, `balance-sync.ts`, `sessions.ts`, `goals.ts`, `notifications.ts` — account/cash-flow spine.
++3. Auth, sessions, billing, notifications, Telegram transport, news pipeline, market-data providers — shared infrastructure.
++4. All binary math (`calc/trade.ts`, `calc/risk.ts`, `calc/payout.ts`, `staking/*`) — stays the binary engine as-is.
++
++## 7. What needs abstraction or new code for Forex (pointers)
++
++- Trade creation path: market-specific validation schemas + market-specific P/L production (new forex engine writing `profitLoss`) — see `PHASE_1_FOREX_GAP_ANALYSIS.md` and `PHASE_1_ARCHITECTURE_BLUEPRINT.md`.
++- `evaluateRisk`: replace rule-8 stake comparison with market-aware exposure rule; unify response shape (blueprint §6).
++- Pre-trade confirmation summary: forex variant (lots/entry/SL/TP/risk amount) alongside binary variant.
++- Discipline score: binary-specific deduction for ignoring AVOID stays; forex adds SL-miss/oversize rules (blueprint §6).
++
++## 8. Binary audit conclusion
++
++The binary options domain is **mathematically sound and consistently Decimal where it counts**. Independent verification found **zero computational bugs** in staking/Kelly/Martingale/Fibonacci/ruin/balance math. The genuine findings are: float-precision in the UI-adjacent `payout.ts` (B-1, LOW), the undocumented-unenforced cooldown (B-5, LOW), OPEN trades being invisible to daily-loss accounting (B-4, MEDIUM product risk), three comment drifts (B-2, B-3, INFO), and no auto-expiry scheduler (B-4). None of them require action before the multi-market work; all are recorded in `PHASE_1_PRIORITIZED_BACKLOG.md`.
+diff --git a/docs/audit/PHASE_1_CODEBASE_INVENTORY.md b/docs/audit/PHASE_1_CODEBASE_INVENTORY.md
+new file mode 100644
+index 0000000..b2c2dc8
+--- /dev/null
++++ b/docs/audit/PHASE_1_CODEBASE_INVENTORY.md
+@@ -0,0 +1,118 @@
++# Phase 1 — Complete Codebase Inventory
++
++**Project:** RiskGuard (nazirumar/Risk-guide-binary-option) · **Commit audited:** `18a5889` (main) · **Date:** 2026-11-24 · **Auditor method:** static inspection of every source directory + baseline commands (see `PHASE_1_TEST_BASELINE.md`). Every status below was verified against actual source code — README/PROGRESS claims were **not** trusted (see `PHASE_1_FINAL_REPORT.md` §9 for reconciliation).
++
++Status legend: `VERIFIED COMPLETE` (code + tests exist and math/behavior confirmed) · `PARTIALLY IMPLEMENTED` (works but has gaps/known issues) · `DOCUMENTED ONLY` (docs claim it, code absent) · `BROKEN` (does not work as shipped) · `NOT IMPLEMENTED` (no code) · `NEEDS VERIFICATION` (cannot be confirmed in this environment).
++
++---
++
++## 1. Project shape (measured)
++
++| Metric                        | Value                                                                                                                      | Source                                                     |
++| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
++| TypeScript files under `src/` | 357                                                                                                                        | `find src -name "*.ts" -o -name "*.tsx" \| wc -l`          |
++| Server actions                | 37 files in `src/server/actions/`                                                                                          | `ls`                                                       |
++| API route handlers            | 25 `route.ts` files under `src/app/api/`                                                                                   | `find`                                                     |
++| App Router page groups        | 24 route directories under `src/app/app/` + 8 public/auth pages                                                            | `find src/app -type d`                                     |
++| Prisma models                 | **40**                                                                                                                     | `grep -c "^model " prisma/schema.prisma`                   |
++| Prisma enums                  | **19**                                                                                                                     | `grep -c "^enum "`                                         |
++| Indexes / unique constraints  | 57 `@@index` / 27 `@@unique`                                                                                               | `grep -c`                                                  |
++| Migrations                    | **3** (Phase 1 init = 14 tables, Phase 2 auth, Phase 25 sessionVersion)                                                    | `ls prisma/migrations/`                                    |
++| Unit/integration test files   | 48 (1,132 `it/test` cases)                                                                                                 | `grep -rc "^\s*\(it\|test\)(" --include="*.test.ts" tests` |
++| E2E Playwright specs          | 13 files, 54 cases (never run in CI)                                                                                       | `grep -rc` over `tests/e2e`                                |
++| Components                    | 26 directories under `src/components/`                                                                                     | `find`                                                     |
++| Worker process                | `worker/` (Bun, market data + news agent, separate package.json)                                                           | `ls worker/src`                                            |
++| Root docs                     | README, ARCHITECTURE, SECURITY, TESTING, USER_GUIDE, PROGRESS (536 KB), CHANGELOG, PROJECT_RULES, AGENTS, worklog (168 KB) | `ls`                                                       |
++| docs/                         | ERD.md, FORMULAS.md, PART2_NOTES.md, PHASE_30_SPEC.md                                                                      | `ls docs/`                                                 |
++
++## 2. Directory map
++
++```
++src/
++  app/            App Router. /api (25 routes incl. 14 cron), /app/* (authed shell:
++                  accounts, analytics, balance-sync, billing, dashboard, discipline,
++                  goals, import, market, news, notifications, profile, reports,
++                  risk-rules, sessions, settings, stake-calculator, strategies,
++                  trades, withdrawal), /login /register /onboarding /verify-email
++                  /reset-password /forgot-password /offline /legal/*
++  components/     shadcn/ui + feature components (accounts, analytics, coach,
++                  discipline, market, news, staking, trades, …)
++  lib/            framework-free logic: calc/ (15 files, pure math), staking/ (4),
++                  behavior/ (tilt + discipline), market/ (12: providers, scoring,
++                  heatmap, sessions), import/ (statement parsing + broker templates),
++                  news/ (agent + provider + warning), ai/ (Groq provider), auth.ts
++                  (NextAuth config), rate-limit.ts, validation.ts (Zod), telegram/,
++                  billing/, storage.ts, timezone.ts
++  server/
++    actions/      37 "use server" modules (accounts, trades, transactions,
++                  withdrawals, lockout, discipline, coach, telegram, billing,
++                  statement-import, …)
++    lib/          require-user.ts, risk-check.ts (evaluateRisk), analytics.ts,
++                  market-snapshot.ts, news-briefing.ts, trade-market.ts, …
++  proxy.ts        Next.js 16 middleware convention (route gating; see §4)
++worker/           Bun long-runner: candle backfill/refresh, condition-score
++                  recompute, market alerts, Phase 30.1 news agent
++prisma/           schema.prisma (40 models), seed.ts, 3 migrations, lock says "sqlite"
++tests/            48 vitest files + tests/e2e (13 Playwright specs) + setup.ts (empty)
++scripts/          copy-standalone.mjs, generate-icons.mjs, sse-load-test.mjs, verify-seed.ts
++.github/workflows/ci.yml   single job: bun install → db:generate → lint → typecheck
++                  → test → build (no DB service, no e2e job)
++Dockerfile / docker-compose.yml   node:20-alpine ×3 stages; compose adds postgres:16
++```
++
++## 3. Feature inventory
++
++"Shared?" = can the module serve both Binary Options and Forex as-is (`SHARED`), with abstraction (`SHARED-W/ABS`), or is binary-specific (`BINARY`)? Test-coverage column references actual test files found on disk.
++
++| #   | Feature                                                                 | Location                                                                                                            | Status                | Dependencies                                           | Market                                         | Test coverage                                                             | Key risks                                                                                                                                                                                               | Recommended action                                                                      |
++| --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
++| 1   | Credentials auth (register/verify/login/forgot/reset)                   | `src/lib/auth.ts`, `src/server/actions/auth.ts`, `src/app/(auth pages)`                                             | VERIFIED COMPLETE     | NextAuth v4, argon2, Resend                            | Shared                                         | tests/oauth-linking.test.ts (17, needs DB); e2e auth-flow                 | Timing-equalized argon2 + email gate verified at auth.ts:148-193; JWT 30d (auth.ts:129-132)                                                                                                             | Keep; do not replace                                                                    |
++| 2   | Google OAuth + link/unlink + sign-out-all-devices                       | `auth.ts:200-212`, `src/server/actions/oauth.ts`                                                                    | VERIFIED COMPLETE     | Google provider, sessionVersion (Phase 25)             | Shared                                         | oauth-linking.test.ts (17, DB); e2e oauth-flow.spec (10)                  | `allowDangerousEmailAccountLinking: false` + manual pre-link verified                                                                                                                                   | Keep as-is                                                                              |
++| 3   | Session invalidation (sessionVersion, 60 s re-check)                    | `schema.prisma:178`, `auth.ts:371-392`                                                                              | VERIFIED COMPLETE     | JWT strategy                                           | Shared                                         | covered indirectly by e2e oauth-flow                                      | Token strip on mismatch verified in code                                                                                                                                                                | Keep                                                                                    |
++| 4   | Route gating middleware                                                 | `src/proxy.ts`                                                                                                      | VERIFIED COMPLETE     | Next 16 `proxy.ts` convention                          | Shared                                         | none (manual e2e covers /app blocks)                                      | No CSP header anywhere; `typescript.ignoreBuildErrors: true` weakens build gate                                                                                                                         | Keep; add CSP in backlog                                                                |
++| 5   | Trading accounts (create/archive/restore, balances)                     | `src/server/actions/accounts.ts`                                                                                    | VERIFIED COMPLETE     | Prisma, Decimal, atomic recompute                      | Shared                                         | accounts-integration.test.ts (17, DB)                                     | Balance always recomputed from starting+tx+trades (`calc/account-balance.ts:81-96`) — market-agnostic by design                                                                                         | Reuse unchanged for Forex                                                               |
++| 6   | Transactions (deposits/withdrawals/bonus/adjustment) + reconcile        | `src/server/actions/transactions.ts`                                                                                | VERIFIED COMPLETE     | ownership helper (transactions.ts:38)                  | Shared                                         | account-balance.test.ts (34 pure)                                         | None found                                                                                                                                                                                              | Reuse unchanged                                                                         |
++| 7   | Trade journal — Binary (create/close/edit/delete/bulk)                  | `src/server/actions/trades.ts` (645 ln), `src/lib/calc/trade.ts`                                                    | VERIFIED COMPLETE     | evaluateRisk gate, confirmation token, market snapshot | **BINARY**                                     | trades-integration.test.ts (8, DB); trade-calc.test.ts (19)               | `stake`/`payoutPercent`/`expiryMinutes` are hard-required (validation.ts:193-230); P/L = stake×payout / −stake / 0                                                                                      | Preserve; add `market` discriminator for Forex later                                    |
++| 8   | Risk rules engine `evaluateRisk` (8 rules)                              | `src/server/lib/risk-check.ts`                                                                                      | VERIFIED COMPLETE     | RiskProfile, TZ-aware day/week windows                 | **BINARY-leaning** (rule 8 compares _stake_)   | risk-check.test.ts (23 — **fails without DB**, imports db chain)          | Single WARN rule; no structured decision payload; lockout check is user-level not account-level                                                                                                         | Wrap in unified risk engine (blueprint §5)                                              |
++| 9   | Lockouts (auto after close + manual + override)                         | `src/server/actions/lockout.ts`                                                                                     | VERIFIED COMPLETE     | Lockout model, override phrase                         | Shared (mostly)                                | e2e discipline.spec (6); logic verified in code                           | `autoCreateLockoutAfterClose` is exported from "use server" module (unauth surface)                                                                                                                     | Move system fns out of "use server"                                                     |
++| 10  | Stake calculators — 8 staking plans                                     | `src/lib/staking/plans.ts`                                                                                          | VERIFIED COMPLETE     | pure                                                   | **BINARY** (stake-based)                       | staking/plans.test.ts (40)                                                | Kelly/Martingale math independently re-verified (audit script 33/33)                                                                                                                                    | Reuse unchanged for Binary; Forex needs separate position sizer                         |
++| 11  | Monte Carlo simulator                                                   | `src/lib/staking/monte-carlo.ts`                                                                                    | VERIFIED COMPLETE     | plans.ts, mulberry32 PRNG                              | **BINARY**                                     | staking/monte-carlo.test.ts (11); determinism hand-replayed in audit      | 2 % fixed tie-rate assumption; stake capped at balance                                                                                                                                                  | Keep for Binary; Forex sim would need new engine                                        |
++| 12  | Next-stake suggestion (clamped to risk limit)                           | `src/lib/staking/next-stake.ts`                                                                                     | VERIFIED COMPLETE     | DB, RiskProfile                                        | **BINARY**                                     | covered via plans tests                                                   | Suggestion is advisory only                                                                                                                                                                             | Keep                                                                                    |
++| 13  | Analytics (win rate, expectancy, PF, ROI, equity, drawdown, group-bys)  | `src/lib/calc/rates.ts`, `equity.ts`, `group-by.ts`, `normalize.ts`                                                 | VERIFIED COMPLETE     | pure + Decimal                                         | Shared (P/L-based)                             | rates.test.ts (57), equity.test.ts (27), group-by.test.ts (12)            | normalize drops OPEN trades; R-multiple concept absent (binary N/A)                                                                                                                                     | Reuse; extend for Forex R-multiples                                                     |
++| 14  | Edge analytics (Wilson interval, per-asset/session/hour)                | `src/lib/calc/edge.ts`                                                                                              | VERIFIED COMPLETE     | pure                                                   | Shared                                         | edge.test.ts (27)                                                         | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 15  | Statistical strategy validation (Wilson + 30-trade rule)                | `src/lib/calc/validation.ts`, `src/server/actions/strategies.ts`                                                    | VERIFIED COMPLETE     | pure + DB                                              | Shared                                         | validation.test.ts (48)                                                   | Break-even uses avg payout — binary semantics                                                                                                                                                           | Keep; Forex needs payout-independent verdict                                            |
++| 16  | Risk of ruin / losses-to-ruin / consistency                             | `src/lib/calc/risk.ts`                                                                                              | VERIFIED COMPLETE     | pure                                                   | **BINARY** (payout-based)                      | risk.test.ts (29)                                                         | Gambler's-ruin approximation documented in-code                                                                                                                                                         | Reuse unchanged                                                                         |
++| 17  | Withdrawal rules (3 baselines, frequency, cron reminders)               | `src/lib/calc/withdrawals.ts`, `src/server/actions/withdrawals.ts` (35 KB)                                          | VERIFIED COMPLETE     | DB, cron route                                         | Shared                                         | withdrawals.test.ts (46) + integration (27, DB)                           | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 18  | Balance sync checks (tolerance, adjustments, accuracy)                  | `src/lib/calc/balance-sync.ts`, `src/server/actions/balance-sync.ts`                                                | VERIFIED COMPLETE     | DB                                                     | Shared                                         | balance-sync.test.ts (33) + integration (18)                              | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 19  | Sessions (start/end, mood, auto-link trades)                            | `src/server/actions/sessions.ts`                                                                                    | VERIFIED COMPLETE     | DB                                                     | Shared                                         | sessions-news-integration.test.ts (8)                                     | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 20  | Discipline scoring (weights 30/25/15/15/10/5) + DailyScore + cron       | `src/lib/behavior/discipline.ts`, `src/server/actions/discipline.ts`                                                | VERIFIED COMPLETE     | trades, tilt, lockouts                                 | Shared (mostly binary-agnostic)                | discipline.test.ts (63) + integration (11)                                | Weights sum to 100 asserted in tests                                                                                                                                                                    | Reuse                                                                                   |
++| 21  | Tilt detection + break action                                           | `src/lib/behavior/tilt.ts`, `src/server/actions/tilt.ts`                                                            | VERIFIED COMPLETE     | trades                                                 | Shared                                         | tilt.test.ts (32)                                                         | Signals tuned to rapid binary re-entry (rapidRetradeMinutes)                                                                                                                                            | Reuse; Forex-specific signals later                                                     |
++| 22  | Pre-trade confirmation (cooldown, checklist, cancelled attempts)        | `src/lib/calc/confirmation.ts`, `src/server/actions/pre-trade.ts`                                                   | VERIFIED COMPLETE     | DB                                                     | **BINARY** (shows stake/payout/expiry numbers) | confirmation.test.ts (20); e2e pre-trade-confirm (4)                      | Confirm modal hardcodes binary fields                                                                                                                                                                   | Forex variant needs its own summary builder                                             |
++| 23  | Market data layer (Deriv/TwelveData providers, candles, instruments)    | `src/lib/market/provider.ts`, `worker/src/index.ts`, `prisma` Instrument/Candle                                     | VERIFIED COMPLETE     | Deriv WS (no auth), TwelveData REST                    | Shared (data)                                  | market-provider.test.ts (16), market-live.test.ts (14)                    | 10-pair FX watchlist only; no metals/indices; synthetic bid/ask (`/api/market/live/route.ts:114-123` hardcodes 1.5-pip spread)                                                                          | Extend Instrument spec for Forex trading (contract size, volume step, commission, swap) |
++| 24  | Market condition scoring + heatmap + SSE dashboard                      | `src/lib/market/scoring.ts` (681 ln), `heatmap.ts`, `src/server/actions/market-conditions.ts`, `/api/market/stream` | VERIFIED COMPLETE     | candles DB + worker                                    | Shared (data)                                  | market-scoring.test.ts (46)                                               | `/api/market/live` + `/api/market/heatmap-live` are public (no auth) → provider-cost amplification                                                                                                      | Keep; add rate limit                                                                    |
++| 25  | News pipeline (Finnhub events, agent articles, warnings, briefing)      | `src/lib/news/*`, `src/server/actions/news.ts`, `worker/src/news-agent.ts`                                          | VERIFIED COMPLETE     | Groq, Finnhub, worker                                  | Shared (FX-aware currency matching)            | news-agent.test.ts (26), news-briefing.test.ts (12) + 2 integration files | ForexFactoryProvider "not implemented yet" (news/provider.ts:14)                                                                                                                                        | Reuse — this is a Forex-ready asset                                                     |
++| 26  | AI weekly review (opt-in, aggregated stats)                             | `src/server/actions/ai-review.ts`                                                                                   | VERIFIED COMPLETE     | Groq/Anthropic fallback                                | Shared                                         | ai-provider.test.ts (13)                                                  | Metrics payload documented in WeeklyReview.metrics                                                                                                                                                      | Reuse                                                                                   |
++| 27  | AI journal coach (opt-in, PII scrub, daily cap)                         | `src/server/actions/coach.ts`, `src/components/coach/*`                                                             | VERIFIED COMPLETE     | Groq, scrubPersonalData                                | Shared                                         | coach.test.ts (20) + integration (8); e2e (1)                             | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 28  | Statement import (CSV/PDF/image, OCR, broker templates incl. MT5 alias) | `src/lib/import/*`, `src/server/actions/statement-import.ts`                                                        | VERIFIED COMPLETE     | Groq vision, exceljs-free                              | **BINARY rows today**                          | import-statement.test.ts (24) + integration (4); e2e (1)                  | MT5 template maps columns but no forex trade fields (no lots/SL/TP targets)                                                                                                                             | Extend for Forex rows (blueprint §4)                                                    |
++| 29  | CSV/XLSX export + full backup/restore JSON                              | `src/server/actions/export.ts`, `backup.ts`                                                                         | VERIFIED COMPLETE     | exceljs                                                | Shared (schema-shaped)                         | none direct (covered by ownership tests)                                  | Backup JSON schema will need `market` field when Trade gains one                                                                                                                                        | Extend alongside schema                                                                 |
++| 30  | Telegram alerts + webhook + daily summaries                             | `src/lib/telegram/*`, `src/server/actions/telegram.ts`, `/api/telegram/webhook`                                     | VERIFIED COMPLETE     | bot token, secret header                               | Shared                                         | telegram-ai.test.ts (36) + integration (16)                               | `verifyWebhookSignature` returns true when secret unset (provider.ts:126-128) — MEDIUM (security audit F4)                                                                                              | Fail closed on unset secret                                                             |
++| 31  | Billing (Paystack live, Stripe **stub**, grace cron)                    | `src/lib/billing/provider.ts`, `src/server/actions/billing.ts`                                                      | PARTIALLY IMPLEMENTED | Paystack API; StripeProvider is a TODO                 | Shared                                         | billing.test.ts (31, plans config only)                                   | **HIGH**: Stripe path silently falls back to always-pass signature verify (provider.ts:142-144, 276-277) — security F3                                                                                  | Implement StripeProvider or hard-fail                                                   |
++| 32  | Notifications (in-app + email routing)                                  | `src/server/actions/notifications.ts`                                                                               | VERIFIED COMPLETE     | DB, Resend                                             | Shared                                         | none direct                                                               | None found                                                                                                                                                                                              | Reuse                                                                                   |
++| 33  | PWA                                                                     | `public/manifest.json`, `src/app/offline/page.tsx`                                                                  | PARTIALLY IMPLEMENTED | none                                                   | Shared                                         | none                                                                      | **No service worker exists** (zero `serviceWorker` matches in src) — manifest + offline page are declarative only                                                                                       | Decide: implement SW or drop claim                                                      |
++| 34  | Forex trading (pairs, lots, pip value, margin, leverage, SL/TP, P&L)    | —                                                                                                                   | **NOT IMPLEMENTED**   | —                                                      | **FOREX**                                      | none                                                                      | Zero code: no lot/pip-value/leverage/margin/SL/TP symbols anywhere in src (grep evidence in `PHASE_1_FOREX_GAP_ANALYSIS.md`)                                                                            | Phase 2+ per blueprint                                                                  |
++| 35  | MT5 integration (live connectivity)                                     | —                                                                                                                   | **NOT IMPLEMENTED**   | —                                                      | FOREX                                          | none                                                                      | Only a CSV import template alias named "mt5" (broker-templates.ts:143-144)                                                                                                                              | Out of Phase 1 scope                                                                    |
++| 36  | Cron suite (14 routes)                                                  | `src/app/api/cron/*/route.ts`                                                                                       | PARTIALLY IMPLEMENTED | CRON_SECRET                                            | Shared                                         | sessions-news e2e covers 401-with-token case                              | **HIGH**: all 14 fail open when CRON_SECRET unset (verified expire-lockouts route.ts:39-47); docker-compose defaults it empty                                                                           | Fail closed; set secret in compose example                                              |
++| 37  | Deployment (Docker standalone, Vercel config, compose+postgres)         | `Dockerfile`, `docker-compose.yml`, `vercel.json`                                                                   | PARTIALLY IMPLEMENTED | —                                                      | Shared                                         | build verified locally (exit 0)                                           | Dockerfile uses `npm install --legacy-peer-deps` (ignores bun.lock, not frozen); CMD runs `prisma migrate deploy` against a **sqlite** migration lock → P3019 against postgres; vercel.json crons empty | Align runtime to Postgres + real migrations (see DB audit)                              |
++| 38  | CI pipeline                                                             | `.github/workflows/ci.yml`                                                                                          | **BROKEN**            | —                                                      | Shared                                         | —                                                                         | Test step fails: no `DATABASE_URL` in CI → 190 PrismaClientInitializationError failures (run #78 evidence, reproduced locally exit 1)                                                                   | Add postgres service or skip/seed strategy (test baseline doc)                          |
++| 39  | Rate limiting (Upstash REST, per-route budgets)                         | `src/lib/rate-limit.ts`                                                                                             | VERIFIED COMPLETE     | Upstash (optional)                                     | Shared                                         | none direct                                                               | No-op without Upstash env; `x-forwarded-for` spoofable (rate-limit.ts:165-171)                                                                                                                          | Document + trust-proxy config                                                           |
++| 40  | Health endpoint                                                         | `src/app/api/health/route.ts`                                                                                       | VERIFIED COMPLETE     | DB                                                     | Shared                                         | none                                                                      | Discloses npm version + raw DB error body on 503 (INFO)                                                                                                                                                 | Sanitize 503 body                                                                       |
++
++## 4. App-identity finding
++
++All root docs define the product as "binary options only" (README.md:1-11, PROJECT_RULES.md:9-12), yet Phases 26-29 added a full FX market-data layer (Instrument with base/quote/pipSize, bid/ask candles, DST-aware FX sessions, condition scoring, heatmap). There is **no Forex trading** anywhere — the market layer exists to rate _conditions for binary trades_. Phase 1 verdict: the multi-market foundation is data-rich but execution-empty; nothing in the current code will conflict with adding a Forex engine, and no binary behavior depends on it being absent.
++
++## 5. Explicitly NOT audited as code (documented-only claims)
++
++- `ARCHITECTURE.md` "Phase Summary" table stops at Phase 14 and claims "99.79 % coverage" for Phase 6 — no coverage data exists in the repo to confirm (TESTING.md coverage table is likewise stale: claims 371 tests/16 files vs 48 files/1,132 cases measured).
++- `vercel.json` declares zero cron jobs — Vercel-cron deployment claims in README are therefore not implemented for any of the 14 cron routes (self-host compose is the only documented path that mentions cron).
++- `mini-services/` is an empty scaffold (`.gitkeep` only); `examples/websocket/` is reference code excluded from tsconfig.
+diff --git a/docs/audit/PHASE_1_DATABASE_AUDIT.md b/docs/audit/PHASE_1_DATABASE_AUDIT.md
+new file mode 100644
+index 0000000..0113e3e
+--- /dev/null
++++ b/docs/audit/PHASE_1_DATABASE_AUDIT.md
+@@ -0,0 +1,97 @@
++# Phase 1 — Database Audit & Migration Risk Assessment
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Constraint honored:** no migration was executed, no schema change made, no database touched during Phase 1. This document inspects the schema, migration history, and configuration as they exist and designs the future strategy.
++
++---
++
++## 1. Current state (measured)
++
++| Aspect                | Value                                                                                                                                           | Evidence                                                                                                                                     |
++| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
++| Provider in schema    | **`postgresql`**                                                                                                                                | `prisma/schema.prisma:19`                                                                                                                    |
++| Migration lock        | **`provider = "sqlite"`**                                                                                                                       | `prisma/migrations/migration_lock.toml`                                                                                                      |
++| Migrations on disk    | **3**                                                                                                                                           | `20261026125348_init_phase1_schema` (14 CREATE TABLE), `20261026130101_phase2_auth_session_models`, `20261027100000_phase25_session_version` |
++| Models in schema      | **40** (`grep -c "^model "`)                                                                                                                    | 26 of 40 models have **no migration at all**                                                                                                 |
++| Enums                 | **19**                                                                                                                                          | 12 of 19 have no migration                                                                                                                   |
++| Indexes / uniques     | 57 `@@index` / 27 `@@unique`                                                                                                                    | mostly unmigrated                                                                                                                            |
++| Docs' claim           | "SQLite (dev) → PostgreSQL (prod)"                                                                                                              | README.md:36,80,153; PROJECT_RULES.md:17-18; schema header comment (schema.prisma:6-7) still says "Sandbox/dev uses SQLite"                  |
++| Repo's own correction | "datasource is postgresql … migration_lock says sqlite → migrate deploy hits P3019; schema changes go via `db:push`"                            | AGENTS.md:6                                                                                                                                  |
++| Operational evidence  | PROGRESS.md:1396-1398, 1450-1451 record Phase 30 schema changes applied with `prisma db push --accept-data-loss` against a hosted Neon Postgres | `package.json` `db:push` script: `prisma db push --accept-data-loss`                                                                         |
++
++**Consequence (verified by configuration):** running `prisma migrate deploy` against the intended production Postgres fails with **P3019** (lock provider ≠ schema provider). Schema drift is currently managed by an **unsafe** command (`db push --accept-data-loss`) — acceptable for a sandbox, unacceptable as the long-term path for a multi-user production database with real user data.
++
++## 2. Schema inspection details
++
++- **Money precision:** all monetary columns are Prisma `Decimal` (stored NUMERIC on PG). The schema header (schema.prisma:8-9) already declares the intent: "Phase 14's production migration will tighten … money → NUMERIC(18,2), percentages → NUMERIC(7,4)" — **this migration does not exist** (no migration after Phase 2 except the sessionVersion column add). Percent columns (e.g. `payoutPercent`, `riskPerTradePercent`) are unbounded Decimal.
++- **Float usage (reviewed, acceptable):** `Instrument.pipSize Float`, `Candle.open/high/low/close/bid/ask Float`, `Trade.volatilityPercentile Float`, `HourlyVolatilityStat.* Float` — market-data/statistical values, not money; keep Float. No money column uses Float.
++- **Enum usage:** Prisma enums → PG native enums. All 19 enumerated in the inventory doc. `TradeDirection` (CALL/PUT) and `TradeResult` (WIN/LOSS/TIE/OPEN) are binary-semantic — see §5 for the extension decision.
++- **JSON usage:** `User.checklistItems/dailyJournal/notificationPrefs/tradingHours`, `Trade.tags`, `TiltEvent.signals`, `DailyScore.breakdown`, `WeeklyReview.metrics/suggestions`, `StakingPlan.config`, `MarketCondition.factors/reasons/meta`, `ImportBatch.rows`, `CoachMessage.sharedContext`. All read/written with defined shapes in code; `StakingPlan.config` is the one JSON whose shape has per-method Zod validation (Phase 8). JSON columns are Postgres `jsonb`-compatible; no query-time JSON filtering found in Prisma where-clauses (except none), so indexability is not an issue today.
++- **Relations & FKs:** every domain model carries `userId` FK → User (onDelete: Cascade) plus account FKs → TradingAccount (Cascade). The one known FK wrinkle recorded by the project itself: `Subscription_userId_fkey` created with RESTRICT behavior causes teardown-order failures in tests (AGENTS.md:30; PROGRESS.md:1250,1297 — "missing onDelete: Cascade" on the UserSubscription relation, schema.prisma:1209 has no onDelete arg → default RESTRICT... for required relations Prisma default is RESTRICT-on-delete for the referencing side in raw SQL terms; the documented 172 test teardown failures stem from this). **Fix candidate:** add `onDelete: Cascade` to `Subscription.user` in a future additive migration (P2, see backlog).
++- **Indexes:** hot paths covered: `Trade @@index([userId, openedAt])`, `([userId, result])`, `([userId, asset])`, `([tradingAccountId, openedAt])`, unique `(userId, source, externalId)` (import idempotency); `Candle @@unique([instrumentId, granularity, time])` + desc index; `DailyScore @@unique([userId, date])`; `ProcessedEvent @@unique([provider, eventId])`; `ImportBatch @@unique([userId, checksum])`. Missing-but-cheap: none blocking Phase 1.
++- **Unique constraints of note:** `TradingAccount` has no unique (name) per user — duplicates allowed (UI concern, INFO). `RiskProfile @@unique([userId, tradingAccountId])` — with NULL tradingAccountId, Postgres treats NULLs as distinct → multiple "global" profiles possible; the code defends with `findFirst(... orderBy createdAt desc)` (risk-check.ts:79-87). A partial unique index would be the clean fix (P3).
++- **Data integrity in code (verified):** `currentBalance` is never written directly; it is always recomputed inside `$transaction` after every trade/transaction mutation (`accounts.ts` recompute + trades.ts:249-312); trade `balanceAfter` equity walk recomputed in the same transaction; import idempotency via `@@unique([userId, source, externalId])` on Trade/Transaction and `@@unique([userId, checksum])` on ImportBatch; webhook idempotency via ProcessedEvent.
++
++## 3. Current-data risks (as of Phase 1)
++
++| #   | Risk                                                      | Severity | Detail                                                                                                                                                                                                                                                        |
++| --- | --------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| D-1 | `migrate deploy` broken by lock mismatch                  | **HIGH** | Any deployment path that uses the Docker CMD (`npx prisma migrate deploy && node server.js`, Dockerfile:55) against Postgres fails outright; teams fall back to `db push --accept-data-loss`, which can silently drop columns when a field is removed/renamed |
++| D-2 | 26/40 models + 12/19 enums unmigrated                     | **HIGH** | The migration history does not describe the real database; a fresh environment built from migrations alone would lack 65 % of the schema                                                                                                                      |
++| D-3 | `--accept-data-loss` as the routine schema tool           | **HIGH** | One accidental `db push` after an unintended schema edit = silent data loss on prod                                                                                                                                                                           |
++| D-4 | No automated backup strategy in repo                      | MEDIUM   | README mentions `pg_dump` in prose; no script/cron exists                                                                                                                                                                                                     |
++| D-5 | Subscription FK teardown friction (RESTRICT)              | LOW      | Documented test failures; prod impact is delete-blocking on User deletion (desired-ish), but inconsistent with the cascade convention everywhere else                                                                                                         |
++| D-6 | Decimal precision not yet tightened (NUMERIC(18,2)/(7,4)) | LOW      | Values are still arbitrary-precision NUMERIC; no corruption risk, just unconstrained input space                                                                                                                                                              |
++| D-7 | Schema-provider comments contradict provider              | INFO     | schema.prisma:6-12 comments still describe SQLite                                                                                                                                                                                                             |
++
++## 4. Migration strategy requirements for multi-market (Phase 2+, designed here, executed later)
++
++Hard rules (from the mission's non-negotiables):
++
++1. Existing binary rows must remain byte-identical in meaning (no reinterpretation of existing columns).
++2. No Forex column may be `NOT NULL` without a default; no Binary column may become mandatory for forex rows or vice-versa.
++3. Every migration is additive (ADD COLUMN / CREATE TABLE / CREATE INDEX); no DROP/RENAME/TYPE-CHANGE in the multi-market work.
++4. `db push --accept-data-loss` is retired from all production workflows once migrations are healed.
++
++## 5. Recommended target model for market separation
++
++Decision: **single `Trade` spine + market discriminator + a Forex detail side-table** — chosen over "two tables" (breaks shared analytics/journal UX) and over "all forex columns on Trade" (row bloat + NULL-field trap + validation ambiguity).
++
++- `Trade.market` — `Market` enum (`BINARY`, `FOREX`), `@default(BINARY)`, NOT NULL **with default** so every existing row becomes BINARY with zero data change. Binary creation code keeps writing its current fields; the column is just populated automatically.
++- `ForexTradeDetail` — one-to-one child of `Trade` (required FK, `onDelete: Cascade`), holding ALL forex specifics: `side (LONG/SHORT)`, `volumeLots Decimal`, `entryPrice Decimal`, `exitPrice Decimal?`, `stopLoss Decimal?`, `takeProfit Decimal?`, `pipSize Float`, `pipValueAccountCcy Decimal?` (snapshot at close), `commission Decimal @default(0)`, `swap Decimal @default(0)`, `instrumentId String?` FK → Instrument, `closeReason String?` (manual/SL/TP), `rMultiple Float?`, `exitAt DateTime?`. **Binary trades simply have no detail row** — no NULL-field ambiguity on the spine.
++- `Direction` handling: keep `TradeDirection` (CALL/PUT) on the spine for binary; forex side lives in the detail table — avoids repurposing the existing enum (zero risk to existing rows) and keeps cross-market queries simple (`market` filter).
++- `Instrument` extension (nullable columns): `contractSize Float?`, `volumeMin Float?`, `volumeMax Float?`, `volumeStep Float?`, `commissionPerLot Float?`, `swapLong Float?`, `swapShort Float?`, `digits Int?`, plus `XAUUSD`/metals seeding. Existing rows: fields NULL until the market-sync worker backfills.
++- `FxRate` cache table (optional, Phase 2): `{base, quote, rate Decimal, fetchedAt}` with unique `(base, quote)` — for quote→account-currency conversion with provider fallback; rates are informational (journal is authoritative).
++- `RiskProfile` extension (nullable columns): `forexRiskPerPositionPercent Decimal?`, `forexMaxTotalOpenRiskPercent Decimal?`, `forexMinMarginLevelPercent Decimal?`, `forexMaxLeverage Int?`, `forexRequireStopLoss Boolean @default(true)`, `forexMaxOpenPositions Int?`. Shared controls (daily loss, streaks, cooldown, lockouts, sessions) stay untouched — they are already market-agnostic.
++- `TradingAccount` extension (nullable): `leverage Int?`, `marginCurrency String?` (defaults to `currency`), `market String?`/or keep accounts cross-market with per-trade `market` (recommended: accounts stay cross-market; a user can journal binary + forex on the same account and the analytics handle mixed graphs via the `market` filter).
++
++## 6. Migration sequencing (Phase 2 execution plan — NOT executed in Phase 1)
++
++| Step | Migration                                             | Content                                                                                                                                                                                                                                                                                           | Backward-compat proof                                                                   |
++| ---- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
++| M0   | * heal the baseline                                   | (a) full `pg_dump` backup; (b) `prisma migrate diff --from-migrations --to-schema-datamodel` to generate one reconciliation migration matching the live DB; (c) fix `migration_lock.toml` → postgresql; (d) `prisma migrate resolve --applied <baseline>`; (e) retire `db push` from scripts/docs | Zero schema change vs live DB (diff is metadata-level); verify by re-diff = empty       |
++| M1   | `add_market_discriminator`                            | `CREATE TYPE "Market"; ALTER TABLE "Trade" ADD COLUMN "market" "Market" NOT NULL DEFAULT 'BINARY'; CREATE INDEX "Trade_market_idx" ...`                                                                                                                                                           | Existing rows untouched (default backfills them as BINARY); binary code paths unchanged |
++| M2   | `create_forex_trade_detail`                           | CREATE TABLE `ForexTradeDetail` (+ unique FK, cascade)                                                                                                                                                                                                                                            | No change to Trade row shape                                                            |
++| M3   | `extend_instrument_spec`                              | nullable columns + indexes                                                                                                                                                                                                                                                                        | Existing instrument rows keep NULLs                                                     |
++| M4   | `extend_risk_profile_forex`                           | nullable columns / defaulted boolean                                                                                                                                                                                                                                                              | No behavior change until forex rules ship                                               |
++| M5   | `extend_account_leverage` (optional) + `FxRate` table | nullable + new table                                                                                                                                                                                                                                                                              | No change                                                                               |
++| M6   | `fix_subscription_fk_cascade`                         | replace RESTRICT with CASCADE (verified low-risk: subscription rows are 1:1 with users)                                                                                                                                                                                                           | Aligns with every other FK                                                              |
++| M7   | precision tightening (optional)                       | money → NUMERIC(18,2), percent → NUMERIC(7,4) via ALTER TYPE with pre-check that all values fit                                                                                                                                                                                                   | Run only after data audit query confirms max scale ≤ 2                                  |
++
++Sequencing rationale: M0 must precede everything (you cannot build multi-market on a broken migration foundation); M1-M5 are independent of each other except M2 references nothing new; M6/M7 are housekeeping that can ride along or trail.
++
++## 7. Rollback & backup strategy
++
++- **Before every migration (M0+):** `pg_dump --format=custom` to durable storage + record row counts: `SELECT 'Trade', COUNT(*) FROM Trade UNION ALL ...` for every table; store alongside the dump.
++- **Per-migration rollback:** each additive migration has a written reverse (DROP COLUMN/TABLE — safe because they were additive, i.e. no legacy data inside); `prisma migrate resolve --rolled-back <name>` to fix the history table. Reversal of M0 (baseline reconciliation) is forbidden — that one is forward-only, protected by the pre-backup.
++- **Integrity checks post-migration (run as SQL against prod):**
++  1. Row-count parity for all pre-existing tables (± 0).
++  2. `Trade` sum reconciliation per account: `SUM("profitLoss")` unchanged vs pre-migration snapshot.
++  3. Orphan check: `SELECT COUNT(*) FROM "Trade" t LEFT JOIN "TradingAccount" a ON a.id = t."tradingAccountId" WHERE a.id IS NULL` → expect 0 (same pattern per FK).
++  4. `market` distribution: every pre-existing row must be `BINARY` (`WHERE market <> 'BINARY'` → 0 rows).
++  5. App-level: run the integration test suite against a restored dump copy in staging.
++- **Data-integrity gates before M7 (precision):** `SELECT MAX(...) FROM Trade WHERE stake <> ROUND(stake, 2)`-style checks; abort M7 if any row would lose precision.
++
++## 8. What Phase 1 did and did not do
++
++- Did: full inspection (§1-2), risk register (§3), target design (§5), sequencing (§6), rollback/backup plan (§7).
++- Did not: execute any migration, run `db push`, modify schema.prisma, or connect to any database. The audited commit ships the same 40-model schema and 3-migration history it received.
+diff --git a/docs/audit/PHASE_1_FINAL_REPORT.md b/docs/audit/PHASE_1_FINAL_REPORT.md
+new file mode 100644
+index 0000000..88354be
+--- /dev/null
++++ b/docs/audit/PHASE_1_FINAL_REPORT.md
+@@ -0,0 +1,100 @@
++# Phase 1 — Final Report: Foundation Audit & Migration Blueprint
++
++**Project:** RiskGuard (nazirumar/Risk-guide-binary-option) · **Audited commit:** `18a5889` (main) · **Audit date:** 2026-11-24 · **Mission:** prepare the binary-options-only app for a multi-market (Forex + Binary) platform — Phase 1 only: verified baseline, risks, architecture blueprint. No implementation of Forex. No destructive changes. **Phase 1 verdict: COMPLETE (all acceptance criteria met — see §14).**
++
++Every claim below is backed by the dedicated audit document named in the cross-reference; every status was verified against source code at the stated commit — README/PROGRESS claims were never trusted without code confirmation.
++
++---
++
++## 1. Repository condition
++
++**Functionally healthy, operationally red.** 357 TS files, 37 server-action modules, 25 API routes, 40 Prisma models / 19 enums, 48 unit/integration test files (1,132 cases) + 13 Playwright specs. Code quality is high where it matters: Decimal money math, atomic balance recompute, consistent per-user ownership checks, pure-function calc layer. But: CI is deterministically red (190 environmental test failures — not logic regressions), the migration foundation is broken (lock `sqlite` vs schema `postgresql`; 26/40 models unmigrated), the Docker image installs unpinned (`npm install` ignoring bun.lock), and headline docs contradict the code (371-vs-1,132 test counts; "SQLite dev" claims). Full detail: `PHASE_1_CODEBASE_INVENTORY.md`, `PHASE_1_TEST_BASELINE.md`.
++
++## 2. Existing Binary Options features verified
++
++All verified in code and, where pure math, **independently re-verified (33/33 assertions, Decimal.js cross-computed)**: trade journal (create/close/edit/delete/bulk with ownership + atomic recompute), payout/P-L contract (WIN +stake×payout / LOSS −stake / TIE 0), break-even 1/(1+payout), expectancy, 8 staking plans (fixed, fixed-percent, compounding, anti-martingale, Fibonacci, capped Martingale with worst-case-exposure + cap-hit probability, Kelly incl. negative-edge guard, custom ladder), Monte Carlo (seeded, deterministic, hand-replay matched), risk of ruin / losses-to-ruin / consistency score, balance engine (starting + signed transactions + trade P/L, sign contract verified), equity walk (chronological), withdrawals (3 baselines + HWM), balance sync (tolerance/adjustment/accuracy), 8-rule risk engine (TZ-aware), lockouts (auto/manual/override), discipline scoring (weights 30/25/15/15/10/5), tilt detection, pre-trade confirmation, sessions, goals, analytics (rates/equity/edge-Wilson/strategy validation), CSV/XLSX export + JSON backup/restore, statement import (CSV/PDF/image + broker templates), Telegram alerts, AI review/coach, billing (Paystack live; Stripe stub). Detail + findings B-1…B-6: `PHASE_1_BINARY_AUDIT.md`.
++
++## 3. Forex features missing
++
++**Everything execution-side is missing** (grep-verified zero matches for lot/pipValue/leverage/margin-as-trading-concept/SL/TP/exchange-rate/MT5-connectivity): exchange-rate conversion, pipette, pip value, contract size, volume min/step/max, lots (micro/mini/standard), commission, swap, entry/exit prices, SL/TP, long/short, position sizing, margin/leverage/free-margin/margin-level, floating P&L, R-multiple, risk/reward, partial closes, correlated/currency exposure, MT5 live integration. **What exists:** a genuine market-data/context head start (Instrument base/quote/pipSize, bid/ask candles, 10 seeded pairs incl. JPY crosses, DST sessions, news-currency matching, volatility heatmap) plus the entire P/L-based shared stack. XAUUSD/metals: absent. Full 36-row gap table: `PHASE_1_FOREX_GAP_ANALYSIS.md`.
++
++## 4. Critical bugs
++
++No computational bug found in binary math (33/33 independent checks). Verified defects that affect correctness/operations today:
++
++1. **CI red by configuration** — test step fails 190/1,132 (PrismaClientInitializationError; no DATABASE_URL in CI; run #78 annotation matches local reproduction exit-1). Previously misreported as green; corrected here.
++2. **`migrate deploy` broken** by sqlite lock vs postgres schema (P3019); production schema changes ride `db push --accept-data-loss`.
++3. **OPEN binary trades are invisible to daily-loss accounting** (risk engine counts closed trades only; no auto-expiry scheduler) — B-4, product-risk.
++4. **Cooldown (`cooldownMinutes`) is display-only** — surfaced in reason text, never enforced (B-5).
++5. `calc/payout.ts` uses JS floats for money-adjacent math (measured `1.7500000000000142`) — B-1, cosmetic.
++6. Dockerfile CMD runs `migrate deploy` that cannot succeed against its own lock config; Docker installs unpinned.
++
++## 5. Security findings
++
++Evidence-based, 11 findings, 3×HIGH re-verified by direct code read: **F1 HIGH** all 14 cron routes fail open when CRON_SECRET unset (default compose ships it empty); **F2 HIGH** `POST /api/upload` has no auth/validation (anonymous memory-DoS); **F3 HIGH** Stripe webhook signature check is a no-op (StripeProvider unimplemented → always-pass Console fallback → forged-PRO path); **F5 HIGH** `manualOverrideAction` fails open when ADMIN_OVERRIDE_KEY unset (`undefined !== undefined` → false). MEDIUM: F4 Telegram webhook skips when secret unset; F6 unauth'd public market endpoints amplify provider cost; F7 ten unauthenticated system functions exported from `"use server"` modules. LOW/INFO: F8 x-forwarded-for spoofing, F9 CSV formula injection, F10 disabled build/type guards (ignoreBuildErrors, reactStrictMode false, noImplicitAny false, no CSP), F11 health-endpoint disclosure, dead local-storage URLs, PWA without service worker. **Cross-user isolation: no missing-ownership path found across all 37 action modules** — the per-record discipline is consistently excellent. Full evidence: `PHASE_1_SECURITY_AUDIT.md`.
++
++## 6. Database risks
++
++D-1 HIGH `migrate deploy` broken (lock mismatch); D-2 HIGH 26/40 models + 12/19 enums unmigrated (migrations describe 14 tables, schema has 40 models); D-3 HIGH `--accept-data-loss` as the routine tool; D-4 MEDIUM no backup automation; D-5 LOW Subscription FK RESTRICT teardown friction (documented 172-failure cluster); D-6 LOW precision constraints (NUMERIC(18,2)/(7,4)) never applied; D-7 INFO schema comments contradict provider. Decimal usage for money is correct throughout; Float confined to market data (acceptable). Target design + sequencing + rollback + integrity gates: `PHASE_1_DATABASE_AUDIT.md`, execution plan `PHASE_1_MIGRATION_PLAN.md` (nothing executed in Phase 1).
++
++## 7. Test baseline (actual, reproducible)
++
++`bun install` exit 0 · `bun run lint` exit 0 (16 s) · `bun run typecheck` exit 0 (3 s) · `bun run test` **exit 1: 942 passed / 190 failed / 0 skipped (1,132 total; 14 files failed, all DB-init)** · pure-only run exit 1 (942/982; `risk-check` + `oauth-linking` fail via import-time PrismaClient) · `bun run build` exit 0 (33 s, CI build env) · independent math script 33/33 · Playwright e2e NOT RUN (no Postgres available — documented limitation, no pass/fail claimed). CI run #78 (`18a5889`) = failed; annotation error identical to local reproduction. Full command/exit-code table: `PHASE_1_TEST_BASELINE.md`.
++
++## 8. Proposed architecture
++
++Single `Trade` spine + `market` discriminator (default BINARY) + 1:1 `ForexTradeDetail` side-table; pure per-market engines (`calc/*` untouched for binary; new `calc/forex/*`); shared P/L-based stack reused unchanged (balance/analytics/discipline/withdrawals/Telegram/AI); market-specific Zod validation; unified risk **orchestrator** composing shared rules + market rule-sets with a structured `RiskDecision` (allowed/severity/score/reasonCodes/warnings/violatedRules/remainingRiskBudget/suggestedAction/lockout) — today's `evaluateRisk` wrapped unchanged as the binary rule-set. Deliberately NOT: forced model unification, event-sourcing rewrites, execution/broker connectivity (permanent non-goal). Mermaid diagram + module layout + risk-engine design: `PHASE_1_ARCHITECTURE_BLUEPRINT.md`.
++
++## 9. Migration strategy
++
++Eight-step additive sequence: **M0** heal baseline (backup → `migrate diff` reconciliation → lock→postgresql → retire `db push`; forward-only) → **M1** `Trade.market` (default BINARY, zero row reinterpretation) → **M2** `ForexTradeDetail` → **M3** Instrument spec extension (nullable) → **M4** RiskProfile forex extensions → **M5** account leverage + optional FxRate → **M6** Subscription FK cascade → **M7** optional precision tightening behind data-audit gates. Every step: compat proof, post-verification SQL (row parity, balance reconciliation, orphan sweep, discriminator sanity), written rollback, pre-migration `pg_dump` protocol; standing nightly backup + restore drill (G0.1) and CI-DB (G0.2) as hard pre-conditions. `PHASE_1_MIGRATION_PLAN.md`.
++
++## 10. Prioritized implementation backlog
++
++**P0** (4): cron fail-closed ×14; Stripe provider no-op guard; manualOverride fail-closed; CI database. **P1** (5, ordered): migration-baseline heal; upload auth/limits; Telegram fail-closed; relocate system exports out of `"use server"`; backup automation. **P2** (8): market discriminator; Instrument spec; forex calc engine; ForexTradeDetail + actions; unified risk engine; forex UI; forex import/export; FK cascade. **P3** (6): binary-audit fixes; security hardening set; config hygiene; docs single-source-of-truth; PWA decision; e2e in CI. **P4** (6): floating P&L views; exposure aggregation; partial closes; MT5 live; real StripeProvider; multi-market analytics. Each item with rationale, dependency, effort: `PHASE_1_PRIORITIZED_BACKLOG.md`.
++
++## 11. Files created or updated (this phase)
++
++| File                                            | Change                                                                                         |
++| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
++| `docs/audit/PHASE_1_CODEBASE_INVENTORY.md`      | NEW — structure + 40-row feature inventory with verified statuses                              |
++| `docs/audit/PHASE_1_BINARY_AUDIT.md`            | NEW — module-by-module binary audit + independent math verification (33/33) + findings B-1…B-6 |
++| `docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md`      | NEW — grep evidence + 36-row gap table + engine-vs-shared determination                        |
++| `docs/audit/PHASE_1_SECURITY_AUDIT.md`          | NEW — posture table + findings F1-F11 with quoted evidence + ownership statement               |
++| `docs/audit/PHASE_1_DATABASE_AUDIT.md`          | NEW — measured state, D-1…D-7 risks, target model, sequencing                                  |
++| `docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md`  | NEW — principles, module layout, Mermaid diagram, unified risk engine + RiskDecision design    |
++| `docs/audit/PHASE_1_TEST_BASELINE.md`           | NEW — commands/exit codes/counts, CI evidence, limitations                                     |
++| `docs/audit/PHASE_1_MIGRATION_PLAN.md`          | NEW — gates, 8-step sequence, backup/rollback/integrity protocol                               |
++| `docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md`     | NEW — P0-P4 with rationale/dependencies + traceability                                         |
++| `docs/audit/PHASE_1_FINAL_REPORT.md`            | NEW — this document                                                                            |
++| `PROGRESS.md`                                   | UPDATED — Phase 1 audit section appended (statuses honest; no phase falsely marked complete)   |
++| Application code / schema / tests / Docker / CI | **UNCHANGED** (zero non-document modifications)                                                |
++
++## 12. Commands executed and results
++
++(See §7 summary; full detail in `PHASE_1_TEST_BASELINE.md` §1-2.) Inventory/analysis commands: `git pull`, `find`/`ls`/`wc` structure counts, `grep -c` model/enum/index counts, targeted `sed`/`cat` reads of cited files, `grep` term surveys for the Forex evidence table, WebFetch of GitHub Actions run #78 (public annotations) for CI evidence, plus a persisted verification script (`scripts/phase1_binary_verify.ts`, run with Bun, 33 assertions). Baseline commands and their exit codes: table in §7. **Environment limitations:** no Postgres/docker in the audit sandbox → 190 DB tests + 13 e2e specs not executable here (logged as NEEDS VERIFICATION, never claimed passing); GitHub Actions step logs are auth-gated — evidence taken from public annotations + exact local reproduction.
++
++## 13. Remaining limitations
++
++1. DB-dependent behavior (integration tests, e2e, migration reality against the live Neon DB) could not be exercised in this sandbox; the 190 failures are proven environmental (identical error text in CI annotations), but the _passing_ state of those tests in a DB-equipped environment remains NEEDS VERIFICATION.
++2. PROGRESS.md's historical test numbers (836/1008, 1057/1058) are unreproducible without the project's hosted Neon instance — recorded as unconfirmed claims.
++3. Security review is static (code + configuration); no runtime exploitation was attempted (per non-negotiables).
++4. CI step-level logs beyond public annotations are auth-gated on GitHub.
++5. Vercel deployment path (`vercel.json` crons empty) not exercised; only documented self-host compose + CI were assessed.
++
++## 14. Phase 1 acceptance criteria — self-assessment
++
++| Criterion                                        | Status | Evidence                                                                                                |
++| ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------- |
++| Full repository inventory exists                 | ✅     | `PHASE_1_CODEBASE_INVENTORY.md` (measured counts + 40-feature table)                                    |
++| Binary Options behavior documented               | ✅     | `PHASE_1_BINARY_AUDIT.md` (+ independent math verification 33/33)                                       |
++| Forex gap analysis exists                        | ✅     | `PHASE_1_FOREX_GAP_ANALYSIS.md` (grep evidence + 36-row table)                                          |
++| Security audit is evidence-based                 | ✅     | `PHASE_1_SECURITY_AUDIT.md` (quoted code, severity, no unevidenced claims; 3 HIGH re-verified directly) |
++| Database migration risks documented              | ✅     | `PHASE_1_DATABASE_AUDIT.md` (D-1…D-7)                                                                   |
++| Multi-market architecture is defined             | ✅     | `PHASE_1_ARCHITECTURE_BLUEPRINT.md` (incl. Mermaid + RiskDecision)                                      |
++| Test baseline is verified                        | ✅     | `PHASE_1_TEST_BASELINE.md` (exit codes + counts + CI cross-evidence)                                    |
++| Migration sequence is documented                 | ✅     | `PHASE_1_MIGRATION_PLAN.md` (M0-M7, rollback, backups, gates)                                           |
++| Backlog is prioritized                           | ✅     | `PHASE_1_PRIORITIZED_BACKLOG.md` (P0-P4 + traceability)                                                 |
++| Final report consistent with all audit documents | ✅     | every §x above cites its source document; no contradiction found                                        |
++
++**Phase 1 = COMPLETE.** Application behavior untouched; deliverables are documentation only. Phase 2 must start at P0 (security fail-closed fixes + CI database) and P1-1 (migration-baseline heal) before any Forex code, per the backlog's dependency order.
+diff --git a/docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md b/docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md
+new file mode 100644
+index 0000000..681a440
+--- /dev/null
++++ b/docs/audit/PHASE_1_FOREX_GAP_ANALYSIS.md
+@@ -0,0 +1,99 @@
++# Phase 1 — Forex Gap Analysis
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Question:** what exists for Forex today, and what must be built?
++
++**Bottom line: there is no Forex trading functionality in the repository.** Zero code computes lots, pip value, margin, leverage, stop loss, take profit, floating or realized forex P&L, currency exposure, or swap. What _does_ exist is a substantial FX _market-data and context_ layer (Phases 26-29) that rates trading conditions for binary trades — a genuine head start, but not an execution/journaling engine.
++
++---
++
++## 1. Evidence: search results over `src/` (and schema)
++
++| Concept                                                                                                                      | Matches in src/                                                                                                                                           | Verdict                           |
++| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
++| `forex` (any case)                                                                                                           | 18 — all comments/labels (news sources, session comments)                                                                                                 | No functionality                  |
++| `pipette`, `pipValue`, `lot`, `leverage`, `stopLoss/SL`, `takeProfit/TP`, `currency pair`, `quote currency`, `exchange rate` | **0**                                                                                                                                                     | Not implemented                   |
++| `pipSize`                                                                                                                    | 3 — `Instrument.pipSize` (schema.prisma:1266), provider type, market-sync seeding (`symbol.includes("JPY") ? 0.01 : 0.0001`)                              | Market-data metadata only         |
++| `margin`                                                                                                                     | 41 — **all** Recharts chart margins, CSS, email HTML                                                                                                      | No trading-margin concept         |
++| `swap`                                                                                                                       | 7 — provider swappability comments + one CSV import alias (`swap: "note"` in broker-templates.ts:152)                                                     | No swap P&L                       |
++| `bid` / `ask`                                                                                                                | 24 / 32 — Candle columns (schema.prisma:1289-1290), synthetic spread in `/api/market/live/route.ts:109-123` (hardcoded 1.5-pip spread), condition scoring | Market-data display only          |
++| `spread`                                                                                                                     | 107 — market-data (median/typical spread, spreadRatio in condition scoring) + two MIME strings                                                            | Market-data only                  |
++| `MT5`/`MetaTrader`                                                                                                           | 1 — import template alias `"mt5"` (broker-templates.ts:143-144) mapping report columns to journal fields                                                  | Import alias; no MT5 connectivity |
++| Trade creation fields                                                                                                        | `stake`, `payoutPercent`, `expiryMinutes` hard-required (validation.ts:193-230); no entry/exit price, volume, SL/TP anywhere in the trade path            | Binary-only contract              |
++
++## 2. What already exists that Forex can reuse (the head start)
++
++| Asset                                                                                               | Location                                                                                            | Forex usability                                                                                                                                                                                                                                                                                                                     |
++| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| `Instrument {symbol, base, quote, pipSize, isActive, isMajor}`                                      | schema.prisma:1261-1276                                                                             | **Core primitive** — extend with contractSize, volumeMin/Max/Step, commissionPerLot, swapLong/Short, digits; seeded watchlist already has 10 majors/crosses incl. JPY pairs (`EUR_USD, GBP_USD, USD_JPY, AUD_USD, USD_CAD, USD_CHF, NZD_USD, EUR_GBP, EUR_JPY, GBP_JPY` — market-sync route.ts:14-25 and worker/src/index.ts:20-31) |
++| Candle storage with bid/ask                                                                         | schema.prisma:1278-1295 (`Float` OHLC — acceptable for market data, not for money)                  | Entry/exit price source for forex journaling (with a documented "prices are informational, journal is authoritative" rule)                                                                                                                                                                                                          |
++| DST-aware trading sessions + per-session advice                                                     | `src/lib/news/sessions.ts`, `src/lib/market/scoring.ts` (`sessionOf`), `session-recommendations.ts` | Directly reusable for forex session risk controls                                                                                                                                                                                                                                                                                   |
++| News currency matching (pair → currencies)                                                          | `src/lib/news/warning.ts` (`getCurrenciesFromAsset`) — 31 tests                                     | Directly reusable for forex news risk                                                                                                                                                                                                                                                                                               |
++| Volatility heatmap (weekday×hour ATR percentiles)                                                   | `src/lib/market/heatmap.ts`                                                                         | Reusable for forex session/vol context                                                                                                                                                                                                                                                                                              |
++| Balance engine, equity/analytics, discipline, withdrawals, balance sync, goals, AI layers, Telegram | see Binary audit §6                                                                                 | All P/L-based → reusable unchanged once forex trades write `profitLoss`                                                                                                                                                                                                                                                             |
++| MT5-style import template alias                                                                     | `src/lib/import/broker-templates.ts`                                                                | Extend with forex column targets (lots, open/close price, SL/TP, swap, commission)                                                                                                                                                                                                                                                  |
++
++**Missing watchlist assets:** no XAUUSD/metals, no indices, no exotic pairs; `assets.ts` suggests "XAU/USD" as a binary journal asset (category Commodity) but nothing seeds it as an Instrument.
++
++## 3. Requirement-by-requirement gap table
++
++Legend: ✅ exists · 🟡 partial (exists for another purpose; needs extension) · ❌ missing. "Engine?" column: whether the requirement belongs in a dedicated Forex engine, a shared service, or config data.
++
++| #   | Requirement                                                                                                        | Status | Where today / what's needed                                                                                 | Engine?                                      |
++| --- | ------------------------------------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
++| 1   | Currency pairs (list, resolution)                                                                                  | 🟡     | Instrument seeded 10 pairs; asset names in journal are free-text ("EUR/USD", OTC variants via `mapping.ts`) | Config data (seed)                           |
++| 2   | Base/quote currencies                                                                                              | 🟡     | `Instrument.base/.quote` exist; journal `Trade.asset` is a raw string                                       | Shared service (resolver)                    |
++| 3   | Account currency                                                                                                   | ✅     | `TradingAccount.currency` (schema.prisma:424), `User.baseCurrency`                                          | Shared                                       |
++| 4   | Exchange-rate conversion (quote→account ccy)                                                                       | ❌     | Nothing; needs FX rate source + cache + conversion helper                                                   | **Forex engine**                             |
++| 5   | Pip & pipette definitions                                                                                          | 🟡     | `pipSize` exists (0.01 JPY / 0.0001 else); pipette (1/10 pip) absent                                        | Forex engine (tiny)                          |
++| 6   | JPY pairs                                                                                                          | 🟡     | pipSize branch exists for market data; no P/L math                                                          | Forex engine                                 |
++| 7   | Cross-currency pairs                                                                                               | 🟡     | EUR_GBP/GBP_JPY seeded as data symbols; cross conversion math missing                                       | Forex engine                                 |
++| 8   | Metals (XAUUSD)                                                                                                    | ❌     | Not seeded anywhere; only a suggested journal string                                                        | Config data + engine (contract size differs) |
++| 9   | Contract size                                                                                                      | ❌     | Absent                                                                                                      | Forex engine config                          |
++| 10  | Lot sizes (micro 0.01 / mini 0.1 / standard 1.0)                                                                   | ❌     | No volume concept                                                                                           | Forex engine                                 |
++| 11  | Volume step / min / max                                                                                            | ❌     | Absent                                                                                                      | Forex engine config (per Instrument)         |
++| 12  | Bid & ask                                                                                                          | 🟡     | Candle columns + synthetic derivation exist; no execution semantics                                         | Shared data + engine                         |
++| 13  | Spread                                                                                                             | 🟡     | Measured for condition scoring (median/typical)                                                             | Shared data                                  |
++| 14  | Commission (per lot / round-turn)                                                                                  | ❌     | Absent                                                                                                      | Forex engine                                 |
++| 15  | Swap (long/short, per lot per night)                                                                               | ❌     | Absent                                                                                                      | Forex engine (optional initial scope)        |
++| 16  | Entry price / exit price                                                                                           | ❌     | No price fields on Trade                                                                                    | Forex detail table                           |
++| 17  | Stop loss / take profit (price or pips)                                                                            | ❌     | Absent                                                                                                      | Forex detail + risk rules                    |
++| 18  | Long & short                                                                                                       | ❌     | `TradeDirection` is CALL/PUT only (schema.prisma:40-43)                                                     | Forex detail (or new enum)                   |
++| 19  | Pip value (per lot, per account ccy)                                                                               | ❌     | Absent — core sizing math                                                                                   | **Forex engine**                             |
++| 20  | Position sizing (risk% → lots)                                                                                     | ❌     | Absent (`RiskPositionSizer` component is binary-stake-only, RiskPositionSizer.tsx:9-22)                     | **Forex engine**                             |
++| 21  | Margin (initial)                                                                                                   | ❌     | Absent                                                                                                      | Forex engine                                 |
++| 22  | Leverage                                                                                                           | ❌     | Absent                                                                                                      | Forex engine config (per account)            |
++| 23  | Free margin / equity / margin level                                                                                | ❌     | Absent (no open-position model at all)                                                                      | Forex engine                                 |
++| 24  | Floating P&L                                                                                                       | ❌     | Absent; trades have no price legs (Binary audit B-4)                                                        | Forex engine                                 |
++| 25  | Realized P&L                                                                                                       | 🟡     | `Trade.profitLoss` column exists (Decimal) — forex engine writes into it                                    | Shared (write side = forex engine)           |
++| 26  | R-multiple                                                                                                         | ❌     | Absent (binary has stake-relative returns in `consistencyScore`)                                            | Forex engine + analytics extension           |
++| 27  | Risk/reward ratio                                                                                                  | ❌     | Absent                                                                                                      | Forex engine                                 |
++| 28  | Multiple positions                                                                                                 | ❌     | `RiskProfile.maxOpenTrades` exists (count-based); no open-position netting/exposure aggregation             | Forex engine                                 |
++| 29  | Partial closes                                                                                                     | ❌     | Absent (Trade has no parent/child linkage, no volume remainder)                                             | Forex detail model decision (Phase 2+)       |
++| 30  | Correlated exposure (e.g. EUR_USD + GBP_USD both short USD)                                                        | ❌     | Absent                                                                                                      | Forex engine (Phase 2+ scope decision)       |
++| 31  | Currency exposure aggregation                                                                                      | ❌     | Absent                                                                                                      | Forex engine (Phase 2+)                      |
++| 32  | Trading sessions awareness                                                                                         | ✅     | DST-aware sessions exist                                                                                    | Shared (reuse)                               |
++| 33  | News risk                                                                                                          | ✅     | HIGH-impact news warning by currency exists                                                                 | Shared (reuse)                               |
++| 34  | Forex imports                                                                                                      | 🟡     | Import pipeline + MT5 alias exist; no forex field mapping                                                   | Shared pipeline + forex mapper               |
++| 35  | MT5 integration (live)                                                                                             | ❌     | Absent                                                                                                      | Explicitly out of Phase 1; future            |
++| 36  | Forex risk controls (risk/position, total open risk, margin level floor, max leverage, SL required, concentration) | ❌     | Absent                                                                                                      | Forex risk rule-set (blueprint §6)           |
++
++## 4. Dedicated engine vs shared services — determination
++
++**Needs a dedicated Forex calculation engine** (new `src/lib/calc/forex/` module group, pure functions + tests, mirroring the binary pattern):
++
++- pip value & conversion (quote ccy → account ccy, incl. JPY quote and cross pairs, metals contract sizes)
++- position sizing (risk % / fixed amount → lots, clamped to volume step/min/max)
++- margin & margin level (with leverage per account)
++- realized P&L (entry/exit, lots, conversion, minus commission/swap), floating P&L (mark-to-market on bid/ask)
++- R-multiple & risk/reward (SL distance basis)
++- currency/correlated exposure aggregation (when Phase 2+ scope allows)
++
++**Can use shared services unchanged:** account & balance spine, transactions, withdrawals, balance sync, sessions, goals, discipline scoring core, notifications, Telegram, billing, AI coach/review, news warnings, export/backup skeleton.
++
++**Needs a thin extension, not a new engine:** `Instrument` spec extension (config), trade validation (new Zod schema), pre-trade confirmation summary builder (forex variant), import mapper (forex columns), analytics label set (R-multiple, pips captured).
++
++## 5. Scope guidance for Phase 2 (derived from this gap analysis)
++
++1. **Minimum viable Forex journal:** pairs with pip/contract config, lots + entry/exit + SL/TP, pip value + realized P/L in account currency, position sizer, forex-specific risk rules (risk per position, SL required, max positions), forex trade detail storage. Floating P&L/margin-level live monitoring can trail behind journal-first (the product is a _journal/discipline tool_ — it must never become an execution system, per the non-negotiable rules).
++2. **Explicit non-goals for any phase:** order placement, broker connectivity, execution, signals-as-advice. The app records and evaluates; it never trades.
++3. **Reuse-first mandate:** every forex P&L lands in `Trade.profitLoss` (Decimal) so the balance engine, analytics, discipline, withdrawals and Telegram layers keep working without a second implementation path.
+diff --git a/docs/audit/PHASE_1_MIGRATION_PLAN.md b/docs/audit/PHASE_1_MIGRATION_PLAN.md
+new file mode 100644
+index 0000000..4b11d54
+--- /dev/null
++++ b/docs/audit/PHASE_1_MIGRATION_PLAN.md
+@@ -0,0 +1,112 @@
++# Phase 1 — Migration Plan (design; nothing executed)
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · This document consolidates the migration strategy from `PHASE_1_DATABASE_AUDIT.md` §5-7 into an execution-ready plan with explicit sequencing, gates, rollback, and verification. **Phase 1 performed zero database operations.** "Phase 2" below means _future work_, deliberately not started.
++
++---
++
++## 1. Pre-conditions that must be true before any schema work (gate G0)
++
++| Gate | Check                                                                                                                                 | Why                                                                                                |
++| ---- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
++| G0.1 | Backup/restore of the production Postgres proven once (pg_dump → restore into scratch → integration suite green against scratch)      | You do not heal migrations without a tested restore                                                |
++| G0.2 | CI has a database (postgres service) so schema-affecting PRs are actually tested                                                      | Currently the test step fails environmentally; a migration without CI-DB would be unverified by CI |
++| G0.3 | `db push --accept-data-loss` removed from all documented workflows (package.json script kept for sandbox only, README/AGENTS updated) | Ends the unsafe-routine-tool era                                                                   |
++| G0.4 | Feature-freeze on schema during the heal window                                                                                       | No parallel drift while reconciling                                                                |
++
++## 2. Migration sequence (each step: purpose → content → compat proof → verification → rollback)
++
++### M0 — Heal the migration baseline (forward-only, first, alone)
++
++- **Purpose:** make `prisma migrate deploy` truthful. Today: lock says `sqlite`, schema says `postgresql`, 3 migrations describe 14 tables while the schema has 40 models (DB audit §1).
++- **Content:** (1) `pg_dump` full backup; (2) record row-count snapshot per table; (3) generate reconciliation SQL via `prisma migrate diff --from-migrations --to-schema-datamodel --shadow-database-url …` and store as a single `migration.sql` named e.g. `2026MMDD_baseline_reconcile_postgres`; (4) change `migration_lock.toml` → `postgresql`; (5) `prisma migrate resolve --applied` the baseline against prod (or apply it on a fresh env); (6) re-run diff — must be empty; (7) delete/retire the two stale sqlite-era migrations only if the target DB is rebuilt from scratch — otherwise mark history as-is and keep the reconciliation migration additive.
++- **Compat proof:** metadata-level only; live tables unchanged (diff empty after apply).
++- **Verification:** empty re-diff; row counts parity; `prisma migrate status` shows only applied migrations; app boots and passes the DB integration suite against a scratch restore.
++- **Rollback:** NONE (forward-only). Protected by the pre-backup; the only reversible failure mode is "apply aborted", which leaves the DB untouched.
++
++### M1 — `add_market_discriminator`
++
++- `CREATE TYPE "Market" AS ENUM ('BINARY','FOREX'); ALTER TABLE "Trade" ADD COLUMN "market" "Market" NOT NULL DEFAULT 'BINARY'; CREATE INDEX "Trade_market_openedAt_idx" ON "Trade"("market", "openedAt");`
++- **Compat:** existing rows become BINARY via default; binary write paths untouched; every forex column lives elsewhere.
++- **Verify:** `WHERE market <> 'BINARY'` → 0 rows; row-count parity; `SUM(profitLoss)` per account unchanged.
++- **Rollback:** `DROP INDEX …; ALTER TABLE "Trade" DROP COLUMN "market"; DROP TYPE "Market";` (no legacy data inside).
++
++### M2 — `create_forex_trade_detail`
++
++- `ForexTradeDetail` table per DB audit §5 (unique FK → Trade, cascade; side, volumeLots, entry/exit, SL/TP, pip snapshot, commission, swap, rMultiple, closeReason, exitAt, instrumentId nullable FK).
++- **Compat:** pure CREATE TABLE; Trade row shape unchanged; binary trades simply never get a detail row.
++- **Verify:** count(Trade) unchanged; count(ForexTradeDetail)=0; FK orphan check 0.
++- **Rollback:** `DROP TABLE "ForexTradeDetail";`.
++
++### M3 — `extend_instrument_spec`
++
++- Nullable columns: contractSize, volumeMin/Max/Step, commissionPerLot, swapLong/Short, digits (+ optional seeding backfill for the 10 watchlist pairs + XAUUSD as config data, executed via seed script — not schema).
++- **Compat:** nullable adds only; existing consumer code reads existing fields.
++- **Verify:** existing Instrument rows still resolve for market dashboard (snapshot test); new columns NULL-allowed.
++- **Rollback:** drop columns.
++
++### M4 — `extend_risk_profile_forex`
++
++- Nullable forex columns + `forexRequireStopLoss Boolean DEFAULT true` on RiskProfile (per DB audit §5). Rules engine ignores them until forex ships, so zero behavior change.
++- **Rollback:** drop columns.
++
++### M5 — `extend_account_leverage` + optional `FxRate`
++
++- `TradingAccount.leverage Int?`, `marginCurrency String?`; `FxRate` cache table `(base, quote) unique, rate Decimal, fetchedAt`.
++- **Rollback:** drop column/table.
++
++### M6 — `fix_subscription_fk_cascade`
++
++- Replace `Subscription_userId_fkey` RESTRICT with `ON DELETE CASCADE` to match every other FK and eliminate the documented teardown-failure cluster (AGENTS.md:30; historical 172 test failures).
++- **Compat:** only affects User deletion; 1:1 relation makes cascade unambiguous. **Verify:** delete a scratch user in staging → subscription row follows. **Rollback:** recreate FK as RESTRICT.
++
++### M7 (optional, last, gated) — precision tightening
++
++- money → NUMERIC(18,2), percent → NUMERIC(7,4). **Gate:** data audit queries prove every value fits (e.g. `SELECT COUNT(*) FROM "Trade" WHERE "payoutPercent" <> ROUND("payoutPercent", 4)` → 0 for all percent columns; scale check on all money columns). Abort if any row would lose precision.
++- **Rollback:** widen back (no data loss if the gate passed).
++
++## 3. Dependency graph
++
++```
++G0 (backup + CI-DB + retire db push)
++ └─ M0 baseline reconcile (forward-only)
++     ├─ M1 market discriminator ─ M2 forex detail (needs M1 conceptually, not technically)
++     ├─ M3 instrument spec ────── M5 account leverage + FxRate
++     ├─ M4 risk profile forex
++     ├─ M6 subscription FK (independent)
++     └─ M7 precision (independent, last)
++```
++
++M1-M6 are mutually independent (all additive) but ship in the listed order for reviewable PRs; M7 runs only after a full data audit.
++
++## 4. Backup strategy (operational, standing)
++
++1. **Pre-migration:** `pg_dump --format=custom --file=<ts>_<migration>.dump` + row-count snapshot file; both stored off-host.
++2. **Standing:** nightly `pg_dump` cron (does not exist today — README mentions pg_dump in prose only; add a script in Phase 2).
++3. **Restore drill:** once before M0 (G0.1) and after M0.
++4. **Retention:** minimum 7 daily + 4 weekly dumps before any destructive-capable operation (M7 is the only one with ALTER TYPE).
++
++## 5. Data-integrity checks (post each migration; SQL snippets)
++
++1. **Row-count parity** for every pre-existing table (snapshot diff = 0).
++2. **Balance reconciliation:** per account `SUM("Trade"."profitLoss") + Σ signed transactions + startingBalance == currentBalance` (the app's own invariant, accounts.ts recompute) — unchanged before/after.
++3. **Orphan sweep** for each FK touched: Trade→TradingAccount, Trade→User, ForexTradeDetail→Trade, Instrument→(none), Subscription→User → all 0.
++4. **Discriminator sanity (M1):** `COUNT(*) FROM "Trade" WHERE "market" IS NULL` → 0; `WHERE market <> 'BINARY'` → 0.
++5. **Enum round-trip:** insert/select a probe row into any new enum column in staging.
++6. **App-level:** DB integration test suite against a restored dump in scratch (green).
++
++## 6. Execution protocol per migration (Phase 2 SOP)
++
++1. Generate migration locally from schema (no hand-written SQL except M0/M6/M7 which carry reviewed SQL).
++2. Verify `prisma migrate diff --from-migrations --to-schema-datamodel` clean afterwards.
++3. CI green with postgres service (G0.2).
++4. Backup + snapshot on prod.
++5. `prisma migrate deploy` (start command already does this in Docker).
++6. Post-verification SQL (§5) + smoke: dashboard loads, trade create/close works, balance correct.
++7. Update `docs/audit/` follow-on + PROGRESS tracker; only then proceed to the next migration.
++
++## 7. Explicit non-goals for this plan
++
++- No data migration of existing rows into new tables (binary rows stay exactly where they are).
++- No column renames/drops/merges; no consolidation of `TradeDirection`.
++- No provider switch, no migration tooling replacement (Prisma Migrate stays).
++- No multi-tenancy/sharding changes.
+diff --git a/docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md b/docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md
+new file mode 100644
+index 0000000..a75857e
+--- /dev/null
++++ b/docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md
+@@ -0,0 +1,67 @@
++# Phase 1 — Prioritized Findings & Implementation Backlog
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · Every item states **why** it is needed and **what it depends on**. Sources: `PHASE_1_SECURITY_AUDIT.md` (F1-F11), `PHASE_1_TEST_BASELINE.md`, `PHASE_1_DATABASE_AUDIT.md` (D-1…D-7), `PHASE_1_BINARY_AUDIT.md` (B-1…B-6), `PHASE_1_FOREX_GAP_ANALYSIS.md`, `PHASE_1_CODEBASE_INVENTORY.md` (#37-40).
++
++---
++
++## P0 — Critical data/security issues (fix before anything else)
++
++| #    | Item                                                                                                                                                                                                                   | Why it is needed                                                                                                                                                                                                    | Dependency | Effort |
++| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
++| P0-1 | **Cron routes must fail closed** when `CRON_SECRET` is unset (14 routes, Security F1). Also drop the `?token=` query path or gate it identically; timing-safe compare.                                                 | Default compose ships `CRON_SECRET` empty → anonymous users can trigger AI spend, mass reminder emails, provider hammering on every self-host deployment. One guard clause × 14 routes.                             | None       | S      |
++| P0-2 | **Stripe webhook must not verify via the always-pass Console provider** (Security F3). If `STRIPE_SECRET_KEY` is set, return 501 until a real `StripeProvider` exists (or implement real signature verification).      | Config-conditional forged-PRO grant path (`billing.ts:215-243`); silent today because the fallback pretends success.                                                                                                | None       | S      |
++| P0-3 | **`manualOverrideAction` fail closed + requireUser + admin role** (Security F5): `if (!process.env.ADMIN_OVERRIDE_KEY) throw`; timing-safe compare; decide whether this action should exist as a server action at all. | `undefined !== undefined` passes when the env var is unset → arbitrary plan grant if the action ID leaks.                                                                                                           | None       | S      |
++| P0-4 | **CI: add postgres service + DATABASE_URL to the test step** (Test baseline §6.1) or add an explicit DB-required guard so tests skip cleanly with a separate DB job.                                                   | `main` is deterministically red (190 failures, run #78 evidence) → every real regression is indistinguishable from the environmental failure. Nothing else can be confidently shipped until CI is meaningful again. | None       | M      |
++
++## P1 — Must fix before multi-market migration (order within P1 = execution order)
++
++| #    | Item                                                                                                                                                                                                                                                                                                                                                                                                          | Why                                                                                                                                                           | Dependency                       | Effort |
++| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------ |
++| P1-1 | **Migration-baseline heal (DB audit M0)**: backup + `migrate diff` reconciliation + lock→postgresql + retire `db push` from prod workflows (G0.3).                                                                                                                                                                                                                                                            | You cannot run additive multi-market migrations on top of a broken migration foundation; the current routine tool is `--accept-data-loss` against production. | P0-4 (CI must verify schema PRs) | M      |
++| P1-2 | **`POST /api/upload`: requireUser + size/MIME limits** (Security F2).                                                                                                                                                                                                                                                                                                                                         | Anonymous memory/CPU DoS; trivial to close using the existing statement-upload validation.                                                                    | None                             | S      |
++| P1-3 | **Telegram webhook fail closed** when `TELEGRAM_WEBHOOK_SECRET` unset (Security F4); remove hard-coded dev secret fallback.                                                                                                                                                                                                                                                                                   | Forged updates against linked users (pause alerts/spam) on misconfigured deployments.                                                                         | None                             | S      |
++| P1-4 | **Relocate system functions out of `"use server"` modules** (Security F7): `sendTelegramAlertAction`, `buildStatusMessageAction`, `handleWebhookEventAction`, `generateAllWeeklyReviewsAction`, `sendDailyScoresSweepAction`, `expireOldLockouts`, `autoCreateLockoutAfterClose`, `checkTiltForAccount`, `sendWithdrawalRemindersAction`, `expireGracePeriodsAction` → `src/server/lib/*` non-action modules. | Any future client import publishes an unauthenticated endpoint; `buildStatusMessageAction(userId)` accepts an arbitrary user id.                              | None                             | M      |
++| P1-5 | **Backup automation** (DB audit §4): nightly `pg_dump` script + restore drill (also satisfies G0.1).                                                                                                                                                                                                                                                                                                          | Multi-market migrations and user data both demand a proven backup path; today it is prose-only.                                                               | None                             | M      |
++
++## P2 — Required for the Forex foundation (Phase 2 scope, in build order)
++
++| #    | Item                                                                                                                                                                                                                                                              | Why                                                                                                                      | Dependency                                                                   | Effort |
++| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------ |
++| P2-1 | **M1 `Trade.market` discriminator** (DB audit M1)                                                                                                                                                                                                                 | Every downstream filter/analytics/UX decision keys on it; default-BINARY makes it a zero-risk add.                       | P1-1                                                                         | S      |
++| P2-2 | **`Instrument` spec extension + metals seeding** (M3): contract size, volume min/step/max, commission, swap, digits; seed 10 pairs + XAUUSD                                                                                                                       | Pip value/position sizing is impossible without contract/volume config; market-sync worker already has the seeding seam. | P1-1                                                                         | M      |
++| P2-3 | **Forex calculation engine** `src/lib/calc/forex/*` (blueprint §2): pip size/pipette, fx-rate conversion, pip value, position size, margin, realized P/L, R-multiple — pure + fully unit-tested (independent verification required, same bar as the binary audit) | The core missing domain math (gap table items 4-26)                                                                      | P2-2                                                                         | L      |
++| P2-4 | **M2 `ForexTradeDetail` table** + forex trade create/close actions with market-specific Zod schemas                                                                                                                                                               | Storage side of forex journaling; reuses the atomic recompute pipeline unchanged                                         | P2-1, P2-3                                                                   | M      |
++| P2-5 | **Unified risk engine orchestrator** (blueprint §6-7): wrap `evaluateRisk` unchanged as binary rules; add forex rule-set; ship `RiskDecision` shape with reason codes + remaining budget                                                                          | Preserves binary behavior while enabling forex controls; also resolves B-4/B-5 design debt cleanly                       | P2-3 (forex rules need pip-value math); binary wrap itself has no dependency | L      |
++| P2-6 | **Forex journal UI** (lots/entry/exit/SL/TP form, forex pre-trade confirmation variant, position sizer widget)                                                                                                                                                    | User-facing surface; reuses existing shell/components                                                                    | P2-4                                                                         | L      |
++| P2-7 | **Forex import mapping** (extend broker-templates MT5 alias → forex fields) + backup/export schema versioning with `market` field                                                                                                                                 | Traders arrive with MT5 statements; export/backup must round-trip new fields                                             | P2-4                                                                         | M      |
++| P2-8 | **M6 Subscription FK cascade** (DB audit M6)                                                                                                                                                                                                                      | Eliminates the documented FK teardown failure cluster; aligns FK convention                                              | P1-1                                                                         | S      |
++
++## P3 — Enhancements (quality, hardening, docs)
++
++| #    | Item                                                                                                                                                                                                                                                                                                                     | Why                                                                                                                                     | Dependency |
++| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
++| P3-1 | Binary-audit findings: migrate `calc/payout.ts` to Decimal (B-1); fix comment drifts (B-2 FIXED_PERCENT doc, B-3 worst-case-exposure formula comment); decide product behavior for OPEN trades vs daily-loss accounting (B-4) and display-only cooldown (B-5)                                                            | Precision hygiene + honest discipline semantics                                                                                         | None       |
++| P3-2 | Security hardening: CSV formula-injection neutralization (F9); `/api/health` sanitize 503 body; remove `/api` hello-world route; per-IP limiter on public market routes (F6); `x-forwarded-for` trust configuration (F8); CSP header; `deleteAccountAction` password re-auth; partial unique index on global RiskProfile | Defense-in-depth items with no functional risk today                                                                                    | None       |
++| P3-3 | Config hygiene: flip `typescript.ignoreBuildErrors` to false once confirmed redundant; enable `reactStrictMode`; `noImplicitAny: true`; remove committed `tsconfig.tsbuildinfo`; Dockerfile → `bun install --frozen-lockfile` (or generate package-lock) so the image uses the same lockfile as CI                       | Build/type gates are currently disabled guards; Docker installs are effectively unpinned (`npm install --legacy-peer-deps` vs bun.lock) | None       |
++| P3-4 | Documentation reconciliation (STEP 9 result): single source of truth (see below)                                                                                                                                                                                                                                         | Multi-market phases will multiply doc drift otherwise                                                                                   | None       |
++| P3-5 | PWA decision: implement a service worker or drop the offline/manifest claim                                                                                                                                                                                                                                              | Manifest advertises offline behavior that does not exist                                                                                | None       |
++| P3-6 | E2E in CI (nightly) + rename/annotate `oauth-linking.test.ts` as DB-dependent                                                                                                                                                                                                                                            | 54 e2e cases currently never execute anywhere                                                                                           | P0-4       |
++
++## P4 — Future features (post-multi-market foundation)
++
++| #    | Item                                                                                                                    | Why / dependency                                                                                     |
++| ---- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
++| P4-1 | Floating P&L view + margin-level monitor for open forex positions (blueprint: journal-first, then live views)           | Needs P2-3/P2-4 and a documented pricing-source policy                                               |
++| P4-2 | Currency & correlated exposure aggregation (blueprint `exposure.ts`)                                                    | Phase 2+ scope decision; needs position model live                                                   |
++| P4-3 | Partial closes (child-trade linkage)                                                                                    | Requires product decision recorded in blueprint §4                                                   |
++| P4-4 | MT5 live integration                                                                                                    | Permanent non-goal until explicitly requested; import path (P2-7) already covers the journaling need |
++| P4-5 | Paystack/Stripe unification: implement real StripeProvider with signature verification or remove the Stripe config path | Completes P0-2 properly                                                                              |
++| P4-6 | Multi-market analytics extensions (R-multiple distribution, per-market dashboards, market-filtered discipline views)    | Natural Phase 3+ after P2-4                                                                          |
++
++## Traceability
++
++- Security: F1→P0-1, F2→P1-2, F3→P0-2, F4→P1-3, F5→P0-3, F6→P3-2, F7→P1-4, F8→P3-2, F9→P3-2, F10→P3-3, F11→P3-2/P3-5.
++- Database: D-1/D-2/D-3→P1-1(+P2-1..), D-4→P1-5, D-5→P2-8, D-6→M7, D-7→P3-4.
++- Binary: B-1..B-6→P3-1.
++- CI/test: Test baseline §6→P0-4, P3-6.
++- Forex: gap table → P2-2..P2-7; architecture → P2-5.
+diff --git a/docs/audit/PHASE_1_SECURITY_AUDIT.md b/docs/audit/PHASE_1_SECURITY_AUDIT.md
+new file mode 100644
+index 0000000..9838574
+--- /dev/null
++++ b/docs/audit/PHASE_1_SECURITY_AUDIT.md
+@@ -0,0 +1,138 @@
++# Phase 1 — Security Audit
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Method:** every API route handler (`src/app/api/**/route.ts`, 25 files), every server-action module (`src/server/actions/`, 37 files), auth configuration (`src/lib/auth.ts`), middleware (`src/proxy.ts`), webhook/telegram/billing providers, upload/storage paths, cron routes, and next.config headers were inspected. **The three highest-severity findings were independently re-verified by reading the cited code directly.** No vulnerability is claimed without quoted evidence. No exploitation was performed against any live system; "reproduction scenario" describes the request shape only.
++
++---
++
++## 1. Verified security posture (what is demonstrably right)
++
++| Control                                                                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                                                                                             |
++| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
++| Password hashing argon2id + timing equalizer (dummy-hash verify when user not found)                                                                                                                                                                                                                                                            | `src/lib/auth.ts:148-193` (quote verified: `const hashToVerify = user?.passwordHash ?? dummyHash`, :172-174)                                                                                                                                                                         |
++| Login blocked until email verified; generic errors                                                                                                                                                                                                                                                                                              | `auth.ts:176-185`                                                                                                                                                                                                                                                                    |
++| Google OAuth: `email_verified` enforced, `allowDangerousEmailAccountLinking: false`, manual pre-link to existing verified email                                                                                                                                                                                                                 | `auth.ts:200-212`, `auth.ts:225-239`                                                                                                                                                                                                                                                 |
++| JWT sessions, 30-day maxAge; Phase-25 `sessionVersion` re-checked every 60 s → token stripped on mismatch or deleted user                                                                                                                                                                                                                       | `auth.ts:127-132`, `auth.ts:371-392`                                                                                                                                                                                                                                                 |
++| Per-request DB re-validation in `requireUser()` (emailVerified + isOnboarded gates)                                                                                                                                                                                                                                                             | `src/server/lib/require-user.ts:48-86`                                                                                                                                                                                                                                               |
++| Route gating via Next.js 16 `proxy.ts` (formerly middleware.ts): `/app/*` requires token; onboarding redirect logic                                                                                                                                                                                                                             | `src/proxy.ts:23-82` — note: contrary to SECURITY.md's "Future Hardening" note, this already exists                                                                                                                                                                                  |
++| **Cross-user isolation: consistently excellent.** All 37 server-action modules scoped with `findFirst({id, userId})` / `where: {userId}` / ownership helpers; bulk delete verifies id-count equality; export/backup every query userId-scoped; restore writes only to caller's rows. Zero missing-ownership findings on user-facing record ids. | Representative quotes: trades.ts:60-62 (`verifyTradeOwnership`), transactions.ts:38 (`verifyOwnership` helper), accounts.ts:192, coach.ts:198, statement-import.ts:402-410, strategies.ts:96, withdrawals.ts:122/136, lockout.ts:109, notifications.ts:50, market-favorites.ts:33-38 |
++| Security headers on all routes (nosniff, DENY frames, strict referrer, permissions lock-down, HSTS 1y subdomains)                                                                                                                                                                                                                               | `next.config.ts:23-30`                                                                                                                                                                                                                                                               |
++| Server-action CSRF: framework origin checks + explicit allowlist                                                                                                                                                                                                                                                                                | `next.config.ts:4-11`                                                                                                                                                                                                                                                                |
++| Server-side Zod validation on every action; payout constrained to 0..1                                                                                                                                                                                                                                                                          | `src/lib/validation.ts` (193-237 verified)                                                                                                                                                                                                                                           |
++| Rate limits on auth-sensitive flows (login/register/forgot/reset/verify, Google sign-in) via Upstash-backed limiter                                                                                                                                                                                                                             | `src/lib/rate-limit.ts`, `auth.ts:232-239`                                                                                                                                                                                                                                           |
++| Webhook idempotency (ProcessedEvent unique per provider+eventId)                                                                                                                                                                                                                                                                                | `schema.prisma:1248-1258`                                                                                                                                                                                                                                                            |
++| Paystack signature: HMAC-SHA512 + `timingSafeEqual`                                                                                                                                                                                                                                                                                             | `src/lib/billing/provider.ts:213-217`                                                                                                                                                                                                                                                |
++| Telegram webhook route compares secret header timing-safely **before** parsing body                                                                                                                                                                                                                                                             | `src/app/api/telegram/webhook/route.ts:26-29`                                                                                                                                                                                                                                        |
++| Statement upload validation (type allowlist CSV/PDF/PNG/JPEG/WebP + size cap)                                                                                                                                                                                                                                                                   | `src/lib/import/statement.ts:54-66`                                                                                                                                                                                                                                                  |
++
++## 2. Findings
++
++Severity scale: CRITICAL / HIGH / MEDIUM / LOW / INFORMATIONAL. Status: all findings below are **verified in code** at the stated commit.
++
++### F1 — HIGH — All 14 cron endpoints are unauthenticated when `CRON_SECRET` is unset
++
++- **Where:** every route in `src/app/api/cron/*/route.ts` (14 routes). Representative verified quote, `src/app/api/cron/expire-lockouts/route.ts:39-47`:
++  ```ts
++  const expected = process.env.CRON_SECRET;
++  // If CRON_SECRET isn't set in env, allow without auth (dev convenience —
++  // prod MUST set CRON_SECRET).
++  if (expected) {
++    const provided = authHeader === `Bearer ${expected}` || token === expected;
++  ```
++  There is no `else` — when the env var is absent the handler proceeds.
++- **Why it's live:** `docker-compose.yml:53` ships `CRON_SECRET: ${CRON_SECRET:-}` — i.e. empty by default in the documented self-host path; `.env.example:53` also ships `CRON_SECRET=""`.
++- **Impact:** anonymous GETs can trigger AI weekly-review generation for all users (Groq spend), billing-grace expiry, withdrawal-reminder emails, Telegram daily summaries, market-provider hammering (cost amplification), lockout expiry, news refresh. Not a data-integrity or isolation breach (no user data is returned), hence HIGH not CRITICAL.
++- **Repro (shape only):** `GET /api/cron/withdrawal-reminders` with no auth header against a deployment lacking `CRON_SECRET` → 200 + reminders sent.
++- **Secondary (LOW):** secret accepted via `?token=` query param (leaks into access logs) and compared with `===` (not timing-safe).
++- **Fix:** fail closed — `if (!expected) return 503;` — drop the query-param path or keep it behind the same secret; use `timingSafeEqual`. Backward-compatible: deployments that already set the secret see no change.
++
++### F2 — HIGH — `POST /api/upload` has no authentication and no validation
++
++- **Where:** `src/app/api/upload/route.ts` — the entire handler (verified, 12 lines):
++  ```ts
++  export async function POST(req: Request) {
++    const form = await req.formData();
++    const file = form.get("file") as File | null;
++    if (!file) return NextResponse.json({ error: "No file" }, { status: 400 });
++    const buf = Buffer.from(await file.arrayBuffer());
++    const dataUrl = `data:${file.type || "application/octet-stream"};base64,${buf.toString("base64")}`;
++    return NextResponse.json({ url: dataUrl });
++  }
++  ```
++- **Impact:** anonymous memory/CPU DoS (request body fully buffered + base64-encoded, no size cap — in contrast the _statement_ upload path enforces 5 MB + MIME allowlist via `importFileSchema`). No cross-user overwrite (nothing is written to disk on this path; the data URL is stored per-trade as `Trade.screenshotUrl`).
++- **Repro (shape only):** anonymous `POST /api/upload` with a multi-GB form field.
++- **Fix:** `requireUser()` + reuse the 5 MB/MIME allowlist + size guard before buffering.
++
++### F3 — HIGH — Stripe webhook signature verification is effectively a no-op
++
++- **Where:** `src/app/api/webhooks/stripe/route.ts:13` calls `provider.verifyWebhookSignature(rawBody, signature)`, but `getBillingProvider()` (`src/lib/billing/provider.ts:269-282`, verified) returns `ConsoleBillingProvider` whenever `PAYSTACK_SECRET_KEY` is unset — **including when `STRIPE_SECRET_KEY` is set**, because `StripeProvider` is unimplemented (`provider.ts:276-277`: `// TODO Phase 24+: implement StripeProvider. For now, fall back to Console.`). `ConsoleBillingProvider.verifyWebhookSignature` (`provider.ts:142-144`, verified) is `return true; // dev/test — always pass`.
++- **Impact:** on a deployment configured for Stripe, a forged POST with `{eventId, eventType:"charge.success", userId:"<victim>"}` reaches `handleWebhookEventAction` (`billing.ts:189`), which resolves the subscription by raw userId (:215-219) and grants `plan=PRO, status=ACTIVE` (:234-243). Idempotency (ProcessedEvent) does not protect against _first-time_ forged ids.
++- **Mitigating condition:** deployments following the documented path use Paystack (verified HMAC path is solid). Severity HIGH because the Stripe config option exists and fails silently into the always-pass provider.
++- **Fix:** if `STRIPE_SECRET_KEY` is set, hard-fail the route (501) until `StripeProvider` implements real signature verification; never fall back to Console for production webhooks.
++
++### F4 — MEDIUM — Telegram webhook verification skips when `TELEGRAM_WEBHOOK_SECRET` is unset
++
++- **Where:** `src/lib/telegram/provider.ts:126-128` (verified quote): `if (!this.webhookSecret) return true;` — the route-level header check (`telegram/webhook/route.ts:26-29`) only protects when a secret is configured. Console dev provider additionally falls back to a hard-coded secret `"dev-telegram-webhook-secret"` (provider.ts:72).
++- **Impact:** bounded — linking requires a valid one-time code (`telegram.ts:360`), and chat-id gating prevents reading other users' state; the exposure is forged updates against _linked_ users (e.g. `/stop` to pause alerts, alert spam) when the secret env is unset. Paystack-style severity logic: MEDIUM.
++- **Fix:** refuse webhook registration/processing when `TELEGRAM_WEBHOOK_SECRET` is unset in production.
++
++### F5 — HIGH — `manualOverrideAction` plan grant fails open when `ADMIN_OVERRIDE_KEY` is unset
++
++- **Where:** `src/server/actions/billing.ts:318-325` (verified quote):
++  ```ts
++  export async function manualOverrideAction(input: { userId: string; plan: PlanKey; overrideKey: string; ... }) {
++    if (input.overrideKey !== process.env.ADMIN_OVERRIDE_KEY) {
++      return { ok: false, message: "Invalid override key." };
++    }
++    await db.subscription.update({ where: { userId: input.userId }, data: { plan: input.plan, status: "ACTIVE", ... } });
++  ```
++  No `requireUser()`; the only gate is the key comparison. If `ADMIN_OVERRIDE_KEY` is unset and the caller omits `overrideKey`, `undefined !== undefined` is `false` → the guard passes.
++- **Exploitability caveat (honesty):** this is an exported `"use server"` function — a POST-able endpoint whose action ID is only public if the module is imported by a client component (this one appears not to be). Attackers must know/guess the action ID hash, which is not trivially enumerable. Conditional fail-open + non-timing-safe compare → HIGH, not CRITICAL.
++- **Impact:** arbitrary user's subscription set to PRO/ACTIVE (also writes an audit log naming the _victim_ as the actor).
++- **Fix:** `if (!process.env.ADMIN_OVERRIDE_KEY) throw` (fail closed); add `requireUser()` + an admin-role check; timing-safe compare.
++
++### F6 — MEDIUM — Unauthenticated public market endpoints amplify provider cost
++
++- **Where:** `/api/market/live` and `/api/market/heatmap-live` have no auth (global market data only — no user data exposed, so not a privacy issue). `heatmap-live` scans up to 90 days of M5 candles per pair on cache miss (300 s TTL); `live` calls `provider.getCandles()` for every active instrument when its 30 s cache is stale.
++- **Impact:** anonymous traffic converts directly into outbound provider calls/compute (TwelveData has an 8 req/min budget — `rate-limiter.ts` exists for the worker but these routes bypass per-user limiter logic).
++- **Fix:** optional — `requireUser()` or a per-IP limiter on these two routes.
++
++### F7 — MEDIUM — System-level functions exported from `"use server"` modules lack auth
++
++- **Where (verified examples):** `refreshNewsEventsAction` (news.ts:117-126, comment says "No requireUser", and it IS client-imported → its action ID ships in the public bundle via `RefreshNewsButton.tsx:10`); `sendTelegramAlertAction(userId, ...)` (telegram.ts:174); `buildStatusMessageAction(userId)` (telegram.ts:426 — returns another user's balance/summary string _if the action id were known_); `generateAllWeeklyReviewsAction` (ai-review.ts:284); `handleWebhookEventAction` (billing.ts:189); `sendDailyScoresSweepAction` (discipline.ts:583); `expireOldLockouts` (lockout.ts:364); `autoCreateLockoutAfterClose` (lockout.ts:162); `checkTiltForAccount` (tilt.ts:25); `sendWithdrawalRemindersAction` (withdrawals.ts:812); `expireGracePeriodsAction` (billing.ts:348).
++- **Impact:** all exports of a `"use server"` file are POST-able endpoints. Non-client-imported ones have non-public action IDs (mitigation), but the pattern is fragile: any future client import publishes the ID. `buildStatusMessageAction` is the worst-shaped one (takes an arbitrary `userId`).
++- **Fix:** move system/cron helpers into non-`"use server"` modules under `src/server/lib/` (the codebase already does this correctly for `news-briefing.ts`); keep only user-facing actions in `"use server"` files.
++
++### F8 — LOW — `x-forwarded-for` trust in `getRequestIp`
++
++- **Where:** `src/lib/rate-limit.ts:165-171`. Per-IP rate limits (login/register/etc.) are spoofable when not behind a proxy that overwrites the header. Upstash-keyed limits that key on email/userId are unaffected.
++
++### F9 — LOW — CSV export does not neutralize spreadsheet formula injection
++
++- **Where:** `escapeCSV` in `export.ts:15-19` and `transactions.ts:339-345` quote fields but do not prefix-neutralize `=`/`+`/`-`/`@`. Asset names/notes are user-controlled and flow into exports opened in Excel/Sheets.
++
++### F10 — LOW — Hardening gaps in build/type configuration
++
++- `next.config.ts`: `typescript.ignoreBuildErrors: true` (type errors cannot fail a build — currently masked because `tsc --noEmit` is clean, but the guard is off); `reactStrictMode: false`; no CSP header. `tsconfig.json`: `strict: true` but `noImplicitAny: false` (strictness weakened). `tsconfig.tsbuildinfo` (360 KB build artifact) is committed.
++
++### F11 — INFORMATIONAL
++
++- `/api/health` 503 body discloses npm version + raw DB error text (introspection aid only).
++- `/api` root returns `{message:"Hello, world!"}` (debug leftover).
++- PWA: manifest + `/offline` page exist, but **no service worker is registered anywhere** (zero `serviceWorker` references in src) — the offline claim in the manifest is declarative only.
++- `next.config.ts` origin allowlist includes wildcard subdomains (`*.space-z.ai`, `**.space-z.ai`, `*.fcapp.run`) — fine for this platform; tighten if those zones ever host user content.
++- Local storage provider URL prefix `/api/upload` (storage.ts:114-117) has no GET route and no Caddyfile match → statement-import `fileUrl` values are dead links (no security impact; cosmetic).
++- `deleteAccountAction` requires the confirm phrase but no password re-auth (profile.ts:183-211) — consider re-auth before destructive action.
++
++## 3. Cross-user access — explicit statement
++
++**No unauthorized cross-user read/write path was found.** Every user-facing server action that accepts a record id verifies ownership before reading or mutating (full per-file evidence table in the audit workspace; representative quotes in §1). The only actions operating on an arbitrary `userId` are system helpers (F7) gated by nothing — they are flagged above with their honest exploitability conditions. Integration tests dedicated to isolation (accounts-integration.test.ts "cross-user isolation" suite: 7 cases) exist and pass when a database is present (they fail in CI for the environmental reason documented in `PHASE_1_TEST_BASELINE.md`, not because the isolation logic is broken — the same PrismaClientInitializationError affects every DB-touching test equally).
++
++## 4. Priority order for fixes (feeds `PHASE_1_PRIORITIZED_BACKLOG.md`)
++
++1. F1 cron fail-open (one-line × 14 routes; live in the default compose path) — P0
++2. F3 Stripe provider fallback to always-pass verifier — P0 (config-conditional)
++3. F5 `manualOverrideAction` fail-open key check — P0 (config-conditional)
++4. F2 `/api/upload` auth+limits — P1
++5. F4 Telegram fail-open — P1
++6. F7 relocate system exports out of `"use server"` — P1
++7. F6/F8/F9/F10/F11 — P2/P3 hardening
+diff --git a/docs/audit/PHASE_1_TEST_BASELINE.md b/docs/audit/PHASE_1_TEST_BASELINE.md
+new file mode 100644
+index 0000000..1658f24
+--- /dev/null
++++ b/docs/audit/PHASE_1_TEST_BASELINE.md
+@@ -0,0 +1,62 @@
++# Phase 1 — Test Baseline (verified, reproducible)
++
++**Commit audited:** `18a5889` · **Date:** 2026-11-24 · **Environment:** linux x86_64, Node v24.22.3, Bun 1.3.14. No `DATABASE_URL` was set for lint/typecheck/test (matching CI exactly); CI's build-step env was used for build. Full raw log preserved in the audit workspace (`phase1-audit-logs/baseline.log`); every command below was actually executed — nothing is claimed from documentation.
++
++---
++
++## 1. Commands executed and results
++
++| #   | Command                                                                                               | Exit code   | Duration | Result                                                                                                                                                                         |
++| --- | ----------------------------------------------------------------------------------------------------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
++| 1   | `bun install`                                                                                         | **0**       | <1 s     | up to date (lockfile respected; 1,081 packages incl. xlsx-free tree from commit `1cac663`)                                                                                     |
++| 2   | `bun run lint` (eslint .)                                                                             | **0**       | 16 s     | clean; pre-existing warning only (React Compiler memoization advisory)                                                                                                         |
++| 3   | `bun run typecheck` (tsc --noEmit)                                                                    | **0**       | 3 s      | clean                                                                                                                                                                          |
++| 4   | `bun run test` (vitest run) — CI-equivalent env                                                       | **1**       | 19 s     | **Test Files: 14 failed / 34 passed (48) · Tests: 190 failed / 942 passed (1,132) · 0 skipped**                                                                                |
++| 5   | `bunx vitest run --exclude "tests/**/*-integration.test.ts"` (pure-only)                              | **1**       | 8 s      | Test Files: 2 failed / 34 passed (36) · Tests: **40 failed / 942 passed (982)**                                                                                                |
++| 6   | `bun run build` with `DATABASE_URL="file::memory:"`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` (CI build env) | **0**       | 33 s     | production build succeeded (standalone output; all /app/* routes dynamic; Proxy/Middleware detected)                                                                           |
++| 7   | Independent math verification script (33 assertions, Decimal.js cross-check)                          | **0**       | <1 s     | **33/33 passed** (see `PHASE_1_BINARY_AUDIT.md` §5)                                                                                                                            |
++| 8   | Playwright e2e (`bun run test:e2e`)                                                                   | **NOT RUN** | —        | Requires a provisioned DATABASE_URL + dev server; no Postgres available in the audit sandbox (no docker, no psql). Documented as environment limitation, not a pass/fail claim |
++
++## 2. The 190 failures — root cause (evidence)
++
++All 190 failures across 14 files share one cause: **`PrismaClientInitializationError: Environment variable not found: DATABASE_URL`** during setup/beforeEach. The failing files are exactly the DB-dependent ones:
++
++`withdrawals-integration (27)`, `risk-check (23)`, `accounts-integration (17)`, `balance-sync-integration (18)`, `oauth-actions-integration (13)`, `telegram-ai-integration (16)`, `oauth-linking (17)`, `strategies-integration (14)`, `discipline-integration (11)`, `coach-integration (8)`, `trades-integration (8)`, `sessions-news-integration (8)`, `news-briefing-integration (6)`, `statement-import-integration (4)` — sum = 190.
++
++`risk-check.test.ts` and `oauth-linking.test.ts` fail even in the pure-only run because they transitively import modules that instantiate the Prisma client at import time (`src/server/lib/risk-check.ts` → `@/lib/db`). Two interesting nuance findings:
++
++- `oauth-linking.test.ts` (17 tests) is **not named** `*-integration` but is DB-dependent — the pure/integration split by filename is incomplete.
++- There is **no skip-guard**: integration tests do not check for `DATABASE_URL` before running (verified: no `skipIf/describeIf/DATABASE_URL` references in test files), so environments without a DB fail loudly instead of skipping.
++
++**CI correlation (verified externally):** GitHub Actions run #78 (commit `18a5889`, run id 45291449303) is **failed**, and its public annotation shows the identical error — `tests/accounts-integration.test.ts:109 → prisma.auditLog.deleteMany() → "Environment variable not found: DATABASE_URL"`. CI provisions **no database service** (ci.yml has none) and sets `DATABASE_URL` only on the build step. Duration 48 s matches. **Conclusion: CI on `main` is currently red at the test step, deterministically, for an environmental/config reason — not because of test-logic regressions.** The 942 passing tests include every DB-free unit test (all calc, staking, discipline, market, news, validation, format, timezone suites).
++
++> Note for the record: an earlier audit pass had described CI as green after the `@radix-ui/react-label` fix. That was incorrect — the fix repaired a genuine install-time typo, but the test step has been failing independently. This document's numbers supersede that claim.
++
++## 3. Test inventory (static, verified by grep)
++
++- **48 unit/integration test files, 1,132 `it/test` cases** (`grep -rc "^\s*\(it\|test\)(" --include="*.test.ts" tests` → 48 files; two independent regexes agree on 1,132). No `.test.tsx` component tests exist (vitest config notes React testing was deferred).
++- **13 Playwright spec files, 54 cases** under `tests/e2e/` — cover auth/oauth, balance-sync, discipline, sessions/news, strategies, withdrawals, market dashboard + SSE load, pre-trade confirm, coach, statement import, news briefing. All require a live DB + dev server; **none run in CI** (no Playwright job).
++- **12 files are DB-integration tests** that share one DB and wipe it in `beforeEach` (vitest `fileParallelism: false` is load-bearing); against their intended Neon Postgres they also exercise the cross-user isolation suites (e.g. accounts-integration "cross-user isolation" 7 cases) — which could not be executed in this audit sandbox for lack of a Postgres instance.
++- Vitest: node environment, globals, no setup files, include `src/**` + `tests/**`, exclude e2e/specs, 30 s timeouts, v8 coverage on `src/lib` + `src/server`.
++- Playwright: chromium only, `webServer: bun run dev` (dev server, not the production build), `DATABASE_URL` must be pre-provisioned.
++
++## 4. Documentation claims vs measured reality
++
++| Source                          | Claim                                                                                                         | Measured                                                                                                                                                                                                                                                                                                                                            |
++| ------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| README.md:42,99 · TESTING.md:41 | "371 tests" / "371 tests across 16 files"                                                                     | **48 files / 1,132 cases** (docs ~30 files stale)                                                                                                                                                                                                                                                                                                   |
++| AGENTS.md:30 · PROGRESS.md:37   | "836 passed / 172 failed (1008) at phase 29; 172 = pre-existing `Subscription_userId_fkey` teardown failures" | Consistent _in shape_ with today's state: 190 DB-connection failures now (172 teardown-style FK failures + 18 others were the phase-29 claim; today the DB is entirely absent so ALL DB tests fail at setup). The documented "known 172" cluster was a Neon-availability-era artifact; current failures are uniform PrismaClientInitializationError |
++| PROGRESS.md:1413                | "1057/1058" after Phase 30.1                                                                                  | Unverifiable here (requires their Neon env); flagged as unconfirmed claim                                                                                                                                                                                                                                                                           |
++
++## 5. Environment limitations (honest list)
++
++1. No Postgres available in the audit sandbox (no docker, no local server binaries) → the 190 DB-dependent tests and all Playwright e2e could not execute here. The failures are an **environment** artifact, not evidence of test-logic breakage; conversely, **no claim is made that those tests pass** — they are `NEEDS VERIFICATION` in a DB-equipped environment.
++2. CI has no DB service; until one is added (or tests gain a skip-guard + a CI postgres), `main` will stay red regardless of code correctness.
++3. The project's own documented test history (836/1008 with known FK teardown failures; 1057/1058) cannot be reproduced without their hosted Neon instance.
++
++## 6. Minimal, non-destructive recommendations for Phase 2 (design only — not implemented)
++
++1. CI: add a `postgres:16` service container + `DATABASE_URL` for the test step (and keep `file::memory:` only for build), **or** add a `describeIfDatabase` guard so DB-less environments skip cleanly and CI reports 942 passing + 0 failed, with a separate job for DB tests.
++2. Rename/annotate `oauth-linking.test.ts` as DB-dependent (it breaks the pure-only selection).
++3. Add a Playwright CI job (nightly or manual) so the 54 e2e cases stop being permanently unexecuted.
++4. Fix the `Subscription_userId_fkey` teardown friction (`onDelete: Cascade`, DB audit M6) so the historical "172 failures" cluster disappears.
+-- 
+2.47.3
+

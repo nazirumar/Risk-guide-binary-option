@@ -1727,3 +1727,46 @@ Full suite on a real PostgreSQL 16: **1521/1521 passed (79 files, 0 failed, 0 sk
 - **Known limitations**: realized-only equity curve until a market-data provider exists; R needs a
   recorded planned risk; swap per execution; strategy rules are documentation. **Phase 6 NOT
   started** — awaiting instruction.
+
+---
+
+## Phase 6 — MT5 Integration & Broker Data Synchronization (2026-11-24)
+
+**Status: COMPLETE** (15/15 acceptance criteria — `docs/integrations/PHASE_6_IMPLEMENTATION_REPORT.md` §9).
+Full suite on real PostgreSQL 16: **1563/1563 passed (81 files, 0 failed)** — 1521 prior + 42 new
+(26 pure + 16 DB integration); agent pytest **14/14** (MT5 stubbed; real-terminal tests NOT RUN —
+no Windows terminal in this environment). tsc clean · eslint 0 errors · `next build` exit 0.
+
+- **Gate + environment incident**: sandbox had been recycled into a fresh remote clone; all five
+  phases recovered from the surviving git object store. Redeployment exposed that the Phase 1/2
+  migration files were SQLite-dialect SQL (DATETIME/PRAGMA/DEFAULT []) that standard PG builds
+  reject — the whole chain was consolidated into ONE Prisma-generated migration
+  `20261124150000_phase6_consolidated` (phases 1–6, 1787 lines) and deployed cleanly from empty.
+- **Architecture (Option C)**: MT5 Terminal → Local Windows Agent (outbound HTTPS, read-only)
+  → /api/mt5/agent/{handshake,sync} (connection-token auth, rate limit, audit) → ingest
+  orchestrator → 12 new MT5 tables → risk engine + dashboards. MT5 credentials never leave the
+  local machine; the server stores only the token's SHA-256.
+- **Read-only guarantee**: capability allowlist enforced on BOTH sides (server guard + agent
+  collector re-check, unit-proven that order_send can never reach the broker). No execution
+  endpoints exist anywhere.
+- **Sync**: initial/incremental/manual/scheduled; unique keys dedupe everything
+  (deals: [account, dealTicket]); deal checkpoints recover from any crash; overlapping runs
+  rejected; malformed items skipped as PARTIAL with warnings; idempotent repeats import nothing.
+- **Reconciliation safety**: snapshot absence → STALE (kept, streak disclosed); closure ONLY with
+  OUT/INOUT deal evidence → INACTIVE; volume drift → UPDATE + report; journal records never
+  deleted or rewritten by sync.
+- **Symbol specs**: broker-aware mapping (suffix/prefix/exact rules + conservative decoration
+  fallback); validation gate (malformed pushes never overwrite valid specs); versioned changes
+  with revision history; missing-spec positions excluded from risk with explicit reasons.
+- **Risk integration**: Phase 4 open-risk built from broker positions + equity; every evaluation
+  carries source + freshness; STALE data BLOCKS the evaluation (no false approvals) — tested.
+- **Frontend**: /app/mt5 Connection Center (connections, masked accounts, live positions with
+  labeled exposure basis, history import stats, sync controls incl. rotate/revoke, diagnostics,
+  LIVE/RECENT/STALE badges) + nav entry.
+- **Windows agent** (`agent/mt5-agent/`): collector (guarded), normalizer, sync client
+  (retry/backoff, 409-aware), config (HTTPS enforced, 0600), log redaction, localhost-only
+  health endpoint, Task Scheduler instructions in docs.
+- **Known limitations**: real-terminal verification pending (needs Windows); no streaming events
+  (polling + checkpoints chosen); balance-type deals are facts only (no Transaction mapping yet);
+  per-position SL-distance risk in the list view is accrued-exposure based (exact value computed
+  in the Risk Center when specs allow). **Phase 7 NOT started** — awaiting instruction.

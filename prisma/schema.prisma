@@ -308,6 +308,15 @@ model User {
   forexStrategies        ForexStrategy[] // Phase 5 (forex journal)
   tradeAttachments       TradeAttachment[] // Phase 5 (forex journal)
   forexCloseExecutions   ForexCloseExecution[] // Phase 5 (forex journal)
+  mt5Connections         Mt5Connection[] // Phase 6 (MT5 sync)
+  mt5Accounts            Mt5Account[] // Phase 6 (MT5 sync)
+  mt5Positions           Mt5Position[] // Phase 6 (MT5 sync)
+  mt5Deals               Mt5Deal[] // Phase 6 (MT5 sync)
+  mt5AuditLogs           Mt5AuditLog[] // Phase 6 (MT5 sync)
+  mt5Orders              Mt5Order[] // Phase 6 (MT5 sync)
+  mt5SymbolSpecs         Mt5SymbolSpec[] // Phase 6 (MT5 sync)
+  mt5Quotes              Mt5Quote[] // Phase 6 (MT5 sync)
+  mt5Candles             Mt5Candle[] // Phase 6 (MT5 sync)
   forexRiskEvents        ForexRiskEvent[] // Phase 4 (forex risk)
   equitySnapshots        AccountEquitySnapshot[] // Phase 4 (forex risk)
   stakingPlans           StakingPlan[]
@@ -477,6 +486,7 @@ model TradingAccount {
   riskProfiles     RiskProfile[]
   forexRiskProfile ForexRiskProfile? // Phase 4 (forex risk)
   forexRiskEvents  ForexRiskEvent[] // Phase 4 (forex risk)
+  mt5Accounts      Mt5Account[] // Phase 6 (MT5 sync)
   equitySnapshots  AccountEquitySnapshot[] // Phase 4 (forex risk)
   sessions         TradingSession[]
   balanceChecks    BalanceCheck[]
@@ -1764,4 +1774,356 @@ model TradeAttachment {
 
   @@index([tradeId, createdAt])
   @@index([userId])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 6 (MT5 integration & broker data synchronization) — STRICTLY ADDITIVE.
+//
+// Architecture: MT5 Terminal → Local Windows Agent (outbound HTTPS, read-only)
+//   → /api/mt5/agent/* (token auth) → ingest orchestrator → these tables →
+//   risk engine + dashboards. The terminal NEVER talks to RiskGuard directly
+//   and no order-execution capability exists anywhere in the chain.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// One local-agent connection. The agent authenticates with a bearer token
+/// whose SHA-256 hash is stored here (`tokenHash`); the raw token is shown
+/// exactly once at creation and never persisted. No MT5 credentials live in
+/// this database — terminal-managed auth stays on the local machine.
+model Mt5Connection {
+  id                 String    @id @default(cuid())
+  userId             String
+  name               String
+  /// PENDING (token issued, agent not yet seen) | CONNECTED | DISCONNECTED |
+  /// ERROR | REVOKED.
+  status             String    @default("PENDING")
+  tokenHash          String    @unique
+  tokenPrefix        String
+  agentVersion       String?
+  /// Terminal snapshot from the handshake (name/build/company/path).
+  terminalInfo       Json?
+  /// Connection-level symbol mapping rules: entries like "suffix:.a" /
+  /// "prefix:m" / "exact:EURUSD=EURUSDc" applied during normalization.
+  symbolMapRules     String[]  @default([])
+  lastHandshakeAt    DateTime?
+  lastSyncAt         DateTime?
+  lastSyncError      String?
+  lastSyncDurationMs Int?
+  /// Set by the UI's "Sync now" — the agent picks it up on its next poll.
+  syncNowRequested   Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accounts     Mt5Account[]
+  symbolSpecs  Mt5SymbolSpec[]
+  quotes       Mt5Quote[]
+  candles      Mt5Candle[]
+  syncSessions Mt5SyncSession[]
+  checkpoints  Mt5SyncCheckpoint[]
+  auditLogs    Mt5AuditLog[]
+
+  @@index([userId, status])
+}
+
+/// One MT5 account reachable through a connection (agents may push several).
+/// `mt5Login` is displayed masked and never logged in full.
+model Mt5Account {
+  id                 String    @id @default(cuid())
+  connectionId       String
+  userId             String
+  /// Broker login number (as text — MT5 logins are numeric but brokers vary).
+  mt5Login           String
+  mt5AccountName     String?
+  brokerName         String?
+  server             String?
+  currency           String
+  balance            Decimal   @db.Decimal(18, 2)
+  equity             Decimal   @db.Decimal(18, 2)
+  margin             Decimal   @default(0) @db.Decimal(18, 2)
+  freeMargin         Decimal   @default(0) @db.Decimal(18, 2)
+  marginLevel        Decimal?  @db.Decimal(10, 2)
+  leverage           Int?
+  tradeMode          String?
+  accountStatus      String    @default("ACTIVE")
+  /// Optional mapping to a RiskGuard FOREX account (user-controlled).
+  riskGuardAccountId String?
+  isMapped           Boolean   @default(false)
+  /// Historical-deal checkpoint (§8 incremental sync).
+  lastDealTime       DateTime?
+  lastDealTicket     String?
+  lastSyncAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  connection       Mt5Connection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riskGuardAccount TradingAccount? @relation(fields: [riskGuardAccountId], references: [id], onDelete: SetNull)
+
+  positions Mt5Position[]
+  orders    Mt5Order[]
+  deals     Mt5Deal[]
+
+  @@unique([connectionId, mt5Login])
+  @@index([userId])
+}
+
+/// Live (last-snapshot) position state. Absence from a sync snapshot NEVER
+/// deletes a row — `status` moves to STALE and, when deals confirm closure,
+/// to INACTIVE (reconciliation rule, §13).
+model Mt5Position {
+  id              String         @id @default(cuid())
+  mt5AccountId    String
+  userId          String
+  ticket          String
+  positionId      String?
+  symbolRaw       String
+  symbol          String
+  direction       ForexDirection
+  volumeLots      Decimal        @db.Decimal(12, 2)
+  entryPrice      Decimal        @db.Decimal(18, 8)
+  currentPrice    Decimal?       @db.Decimal(18, 8)
+  stopLoss        Decimal?       @db.Decimal(18, 8)
+  takeProfit      Decimal?       @db.Decimal(18, 8)
+  openTime        DateTime
+  profit          Decimal        @default(0) @db.Decimal(18, 2)
+  swap            Decimal        @default(0) @db.Decimal(18, 2)
+  commission      Decimal?       @db.Decimal(18, 2)
+  magic           String?
+  comment         String?
+  /// OPEN | STALE (missing from the latest snapshot) | INACTIVE (closure
+  /// confirmed by deals).
+  status          String         @default("OPEN")
+  /// Consecutive snapshots this ticket was absent from (recovery evidence).
+  seenAbsentCount Int            @default(0)
+  syncedAt        DateTime
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  account Mt5Account @relation(fields: [mt5AccountId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([mt5AccountId, ticket])
+  @@index([userId, status])
+  @@index([mt5AccountId, symbol])
+}
+
+/// Pending (working) orders — read-only mirror.
+model Mt5Order {
+  id           String    @id @default(cuid())
+  mt5AccountId String
+  userId       String
+  ticket       String
+  symbolRaw    String
+  symbol       String
+  orderType    String
+  volumeLots   Decimal   @db.Decimal(12, 2)
+  priceOpen    Decimal?  @db.Decimal(18, 8)
+  priceCurrent Decimal?  @db.Decimal(18, 8)
+  stopLoss     Decimal?  @db.Decimal(18, 8)
+  takeProfit   Decimal?  @db.Decimal(18, 8)
+  timeSetup    DateTime?
+  magic        String?
+  comment      String?
+  state        String?
+  syncedAt     DateTime
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  account Mt5Account @relation(fields: [mt5AccountId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([mt5AccountId, ticket])
+  @@index([userId])
+}
+
+/// Historical deal — the dedup key is (mt5AccountId, dealTicket). Deals are
+/// FACTS from the broker; user journal metadata lives on Trade rows and is
+/// never overwritten by sync (§8).
+model Mt5Deal {
+  id             String    @id @default(cuid())
+  mt5AccountId   String
+  userId         String
+  dealTicket     String
+  orderId        String?
+  positionId     String?
+  symbolRaw      String?
+  symbol         String?
+  /// BUY | SELL | BALANCE | CREDIT | CHARGE | CORRECTION | BONUS | ...
+  dealType       String
+  /// IN | OUT | INOUT | OUT_BY (null for non-trade deals).
+  entryType      String?
+  volumeLots     Decimal   @default(0) @db.Decimal(12, 2)
+  price          Decimal?  @db.Decimal(18, 8)
+  profit         Decimal   @default(0) @db.Decimal(18, 2)
+  commission     Decimal   @default(0) @db.Decimal(18, 2)
+  swap           Decimal   @default(0) @db.Decimal(18, 2)
+  fee            Decimal   @default(0) @db.Decimal(18, 2)
+  /// Normalized UTC execution time.
+  executedAt     DateTime
+  /// Broker-server wall time preserved for audit (may differ from UTC).
+  brokerTimeRaw  DateTime?
+  brokerComment  String?
+  /// Optional link to a RiskGuard journal trade (mapping, not sync output).
+  journalTradeId String?
+  createdAt      DateTime  @default(now())
+
+  account Mt5Account @relation(fields: [mt5AccountId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([mt5AccountId, dealTicket])
+  @@index([userId, executedAt])
+  @@index([mt5AccountId, positionId])
+}
+
+/// Broker-specific symbol specification (current version). Malformed or
+/// incomplete payloads NEVER overwrite a valid spec (validation gate, §9).
+model Mt5SymbolSpec {
+  id               String    @id @default(cuid())
+  connectionId     String
+  userId           String
+  symbolRaw        String
+  symbol           String
+  base             String?
+  quote            String?
+  contractSize     Decimal?  @db.Decimal(18, 4)
+  digits           Int?
+  point            Decimal?  @db.Decimal(12, 8)
+  tickSize         Decimal?  @db.Decimal(12, 8)
+  tickValue        Decimal?  @db.Decimal(18, 8)
+  volumeMin        Decimal?  @db.Decimal(12, 2)
+  volumeMax        Decimal?  @db.Decimal(12, 2)
+  volumeStep       Decimal?  @db.Decimal(12, 2)
+  tradeMode        String?
+  marginInitial    Decimal?  @db.Decimal(10, 4)
+  description      String?
+  version          Int       @default(1)
+  source           String    @default("MT5_AGENT")
+  /// VALID | INCOMPLETE | REJECTED.
+  validationStatus String    @default("VALID")
+  lastValidatedAt  DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  connection Mt5Connection     @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions  Mt5SpecRevision[]
+
+  @@unique([connectionId, symbol])
+  @@index([userId])
+}
+
+/// Version history for specification changes (old → new field values).
+model Mt5SpecRevision {
+  id         String   @id @default(cuid())
+  specId     String
+  version    Int
+  changes    Json
+  recordedAt DateTime @default(now())
+
+  spec Mt5SymbolSpec @relation(fields: [specId], references: [id], onDelete: Cascade)
+
+  @@unique([specId, version])
+}
+
+/// Latest tick snapshot per symbol (bid/ask/last/spread + freshness).
+model Mt5Quote {
+  id           String    @id @default(cuid())
+  connectionId String
+  userId       String
+  symbolRaw    String
+  symbol       String
+  bid          Decimal?  @db.Decimal(18, 8)
+  ask          Decimal?  @db.Decimal(18, 8)
+  last         Decimal?  @db.Decimal(18, 8)
+  spreadPips   Float?
+  tickTime     DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  connection Mt5Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, symbol])
+  @@index([userId])
+}
+
+/// OHLC bars synced by the agent (deduped per connection/symbol/timeframe/time).
+model Mt5Candle {
+  id           String   @id @default(cuid())
+  connectionId String
+  userId       String
+  symbol       String
+  /// M1 M5 M15 M30 H1 H4 D1 W1.
+  timeframe    String
+  time         DateTime
+  open         Decimal  @db.Decimal(18, 8)
+  high         Decimal  @db.Decimal(18, 8)
+  low          Decimal  @db.Decimal(18, 8)
+  close        Decimal  @db.Decimal(18, 8)
+  tickVolume   Int?
+  spread       Int?
+  createdAt    DateTime @default(now())
+
+  connection Mt5Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, symbol, timeframe, time])
+  @@index([connectionId, symbol, timeframe])
+}
+
+/// One synchronization run (INITIAL / INCREMENTAL / MANUAL / SCHEDULED).
+/// Overlapping runs for the same connection are prevented (no two RUNNING).
+model Mt5SyncSession {
+  id           String    @id @default(cuid())
+  connectionId String
+  userId       String
+  kind         String
+  /// RUNNING | SUCCESS | FAILED | PARTIAL.
+  status       String    @default("RUNNING")
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  durationMs   Int?
+  stats        Json?
+  error        String?
+  agentVersion String?
+
+  connection Mt5Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, startedAt])
+  @@index([userId, startedAt])
+}
+
+/// Watermarks for incremental sync. `scopeKey` is the MT5 account id (or
+/// "_connection" for connection-wide checkpoints like symbol specs).
+model Mt5SyncCheckpoint {
+  id           String   @id @default(cuid())
+  connectionId String
+  userId       String
+  /// DEALS | CANDLES | SPECS.
+  kind         String
+  scopeKey     String
+  /// Per-scope watermarks: { lastDealTime, lastDealTicket, perSymbolTF: {...} }.
+  payload      Json
+  updatedAt    DateTime @updatedAt
+
+  connection Mt5Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, kind, scopeKey])
+  @@index([userId])
+}
+
+/// Security-relevant access log (handshake, sync, rotate, revoke, denials).
+model Mt5AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  connectionId String?
+  action       String
+  outcome      String
+  ip           String?
+  agentVersion String?
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  user       User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  connection Mt5Connection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
 }

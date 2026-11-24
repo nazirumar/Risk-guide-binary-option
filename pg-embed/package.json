@@ -1,0 +1,8 @@
+{
+  "name": "pg-embed",
+  "private": true,
+  "dependencies": {
+    "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
+    "postgres": "^4.1.1"
+  }
+}

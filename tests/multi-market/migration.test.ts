@@ -17,10 +17,11 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
 const repoRoot = path.resolve(__dirname, "../..");
-const migrationDir = path.join(
-  repoRoot,
-  "prisma/migrations/20261124120000_phase2_multi_market_core",
-);
+// Phase 6: the SQLite-dialect Phase 1/2 migration files could not apply on a
+// standard PostgreSQL build (DATETIME / PRAGMA / DEFAULT [] syntax), so the
+// whole chain was consolidated into ONE Prisma-generated PG migration
+// (20261124150000_phase6_consolidated) covering phases 1-6 additively.
+const migrationDir = path.join(repoRoot, "prisma/migrations/20261124150000_phase6_consolidated");
 const migrationPath = path.join(migrationDir, "migration.sql");
 
 describe("Phase 2 migration file", () => {
@@ -44,11 +45,11 @@ describe("Phase 2 migration file", () => {
   });
 
   it.skipIf(!exists)(
-    "adds Trade.market with a backfilling default — every legacy row becomes BINARY_OPTIONS",
+    "defines Trade.market NOT NULL DEFAULT 'BINARY_OPTIONS' — every row (legacy or new) defaults to binary",
     () => {
-      expect(sql).toMatch(
-        /ALTER TABLE "Trade"\s+ADD COLUMN\s+"market" "Market" NOT NULL DEFAULT 'BINARY_OPTIONS'/,
-      );
+      // Consolidated migration (Phase 6) creates the column at table birth;
+      // the original backfill guarantee holds through the same DEFAULT.
+      expect(sql).toMatch(/"market" "Market" NOT NULL DEFAULT 'BINARY_OPTIONS'/);
     },
   );
 

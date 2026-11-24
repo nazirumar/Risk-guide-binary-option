@@ -1,0 +1,166 @@
+{
+  "snapshotAt": "2026-11-24T00:52:52.637Z",
+  "db": "riskguard (local verification)",
+  "counts": {
+    "Account": 0,
+    "AgentRun": 0,
+    "AuditLog": 1,
+    "AuthSession": 0,
+    "Authenticator": 0,
+    "BalanceCheck": 1,
+    "BrokerInstrumentMap": 0,
+    "CancelledTradeAttempt": 0,
+    "Candle": 0,
+    "CoachConversation": 0,
+    "CoachMessage": 0,
+    "DailyScore": 0,
+    "Goal": 1,
+    "HourlyVolatilityStat": 0,
+    "ImportBatch": 0,
+    "Instrument": 0,
+    "Lockout": 1,
+    "MarketCondition": 0,
+    "MarketDataStatus": 0,
+    "MarketFavorite": 0,
+    "NewsArticle": 0,
+    "NewsEvent": 0,
+    "Notification": 1,
+    "PasswordReset": 0,
+    "Payment": 0,
+    "ProcessedEvent": 0,
+    "RiskProfile": 1,
+    "StakingPlan": 1,
+    "Strategy": 1,
+    "Subscription": 0,
+    "TelegramLink": 0,
+    "TiltEvent": 1,
+    "Trade": 7,
+    "TradingAccount": 3,
+    "TradingSession": 1,
+    "Transaction": 4,
+    "User": 2,
+    "VerificationToken": 0,
+    "WeeklyReview": 0,
+    "WithdrawalRule": 1
+  },
+  "balances": [
+    {
+      "id": "cmwtzdbyy0003n53un72hu22u",
+      "bal": "1123.250000000000000000000000000000"
+    },
+    {
+      "id": "cmwtzdbyz0005n53udhyixsjr",
+      "bal": "4932.100000000000000000000000000000"
+    },
+    {
+      "id": "cmwtzdbz00007n53utt8rk004",
+      "bal": "845.000000000000000000000000000000"
+    }
+  ],
+  "plSums": [
+    {
+      "tradingAccountId": "cmwtzdbyy0003n53un72hu22u",
+      "sum_pl": "42.800000000000000000000000000000",
+      "n": 6
+    },
+    {
+      "tradingAccountId": "cmwtzdbyz0005n53udhyixsjr",
+      "sum_pl": "-67.900000000000000000000000000000",
+      "n": 1
+    }
+  ],
+  "tradeRows": [
+    {
+      "id": "cmwtzdbz2000dn53u5bocumxl",
+      "pl": "42.500000000000000000000000000000",
+      "walk": "1042.500000000000000000000000000000",
+      "stake": "50.000000000000000000000000000000",
+      "payout": "0.850000000000000000000000000000",
+      "expiry": 5,
+      "dir": "CALL",
+      "res": "WIN",
+      "asset": "EUR/USD (OTC)",
+      "tags": "[\"breakout\"]",
+      "opened": "2026-02-01 10:00:00"
+    },
+    {
+      "id": "cmwtzdbz4000fn53uormpq2oy",
+      "pl": "-75.000000000000000000000000000000",
+      "walk": "967.500000000000000000000000000000",
+      "stake": "75.000000000000000000000000000000",
+      "payout": "0.800000000000000000000000000000",
+      "expiry": 15,
+      "dir": "PUT",
+      "res": "LOSS",
+      "asset": "GBP/JPY",
+      "tags": "[]",
+      "opened": "2026-02-01 11:00:00"
+    },
+    {
+      "id": "cmwtzdbz5000hn53uijwcbe0m",
+      "pl": "26.100000000000000000000000000000",
+      "walk": "993.600000000000000000000000000000",
+      "stake": "30.000000000000000000000000000000",
+      "payout": "0.870000000000000000000000000000",
+      "expiry": 5,
+      "dir": "CALL",
+      "res": "WIN",
+      "asset": "USD/CHF",
+      "tags": "[\"trend\"]",
+      "opened": "2026-02-02 10:00:00"
+    },
+    {
+      "id": "cmwtzdbz7000jn53uazhroxe4",
+      "pl": "0.000000000000000000000000000000",
+      "walk": "993.600000000000000000000000000000",
+      "stake": "100.000000000000000000000000000000",
+      "payout": "0.850000000000000000000000000000",
+      "expiry": 5,
+      "dir": "PUT",
+      "res": "TIE",
+      "asset": "EUR/USD (OTC)",
+      "tags": "[]",
+      "opened": "2026-02-03 10:00:00"
+    },
+    {
+      "id": "cmwtzdbz8000ln53u3cegj48y",
+      "pl": "49.200000000000000000000000000000",
+      "walk": "1042.800000000000000000000000000000",
+      "stake": "60.000000000000000000000000000000",
+      "payout": "0.820000000000000000000000000000",
+      "expiry": 30,
+      "dir": "CALL",
+      "res": "WIN",
+      "asset": "XAU/USD",
+      "tags": "[\"gold\", \"news\"]",
+      "opened": "2026-02-04 14:00:00"
+    },
+    {
+      "id": "cmwtzdbza000nn53utlahv31n",
+      "pl": "0.000000000000000000000000000000",
+      "walk": null,
+      "stake": "80.450000000000000000000000000000",
+      "payout": "0.860000000000000000000000000000",
+      "expiry": 10,
+      "dir": "CALL",
+      "res": "OPEN",
+      "asset": "GBP/USD",
+      "tags": "[]",
+      "opened": "2026-02-10 10:00:00"
+    },
+    {
+      "id": "cmwtzdbzc000rn53u9ajd2iaq",
+      "pl": "-67.900000000000000000000000000000",
+      "walk": "4932.100000000000000000000000000000",
+      "stake": "67.900000000000000000000000000000",
+      "payout": "0.840000000000000000000000000000",
+      "expiry": 5,
+      "dir": "PUT",
+      "res": "LOSS",
+      "asset": "EUR/USD",
+      "tags": "[\"imported\"]",
+      "opened": "2026-02-08 09:00:00"
+    }
+  ],
+  "forexTradeDetailRows": -1
+}

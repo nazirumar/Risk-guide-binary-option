@@ -1,0 +1,18 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "pg-embed",
+      "dependencies": {
+        "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
+        "postgres": "^4.1.1",
+      },
+    },
+  },
+  "packages": {
+    "@embedded-postgres/linux-x64": ["@embedded-postgres/linux-x64@19.0.0-beta.20", "", { "os": "linux", "cpu": "x64" }, "sha512-vUwUAHtqSWCEzp4H7qyiykmSsTpVHjQuKGrrPkY4bQEo7MsP8tSRU7Hgy51Pbqe7v0DYfWfOoxLY8SgT3XdPUA=="],
+
+    "postgres": ["postgres@4.1.1", "", {}, "sha512-1kJDojqNZC+iTHHXh6eif0J98LUtyLAePe/qkW1GK35eh2JixlsAiIKq3FGI+xqI+SUGTNodzf7TScVeIIyUug=="],
+  }
+}
