@@ -1,0 +1,4048 @@
+From 0b06d4459df05e74a40a2defcc0b953f68f6f50a Mon Sep 17 00:00:00 2001
+From: Z User <z@z.ai>
+Date: Tue, 24 Nov 2026 01:04:44 +0000
+Subject: [PATCH] =?UTF-8?q?feat:=20phase=202=20=E2=80=94=20multi-market=20?=
+ =?UTF-8?q?core=20architecture?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Shared infrastructure for Binary Options + Forex; binary behavior untouched
+(trades.ts / risk-check.ts / calc / staking unchanged).
+
+- market registry: MarketKey + capability matrix + Zod + strict account-market
+  matching (src/lib/markets/registry.ts)
+- schema (additive): Market + ForexDirection enums, Trade.market discriminator
+  (default backfills legacy rows), ForexTradeDetail 1:1 side table,
+  TradingAccount.market/leverage/marginCurrency/equity, RiskProfile forex
+  extensions, Instrument spec extension
+- migration 20261124120000_phase2_multi_market_core: generated via prisma
+  migrate diff, strictly additive, applied + verified on real PostgreSQL 16
+  with seeded binary data — 51/51 preservation checks passed;
+  migration_lock.toml -> postgresql
+- unified trade core: discriminated union mapper + ownership-scoped loaders +
+  createForexTradeSchema (direction-aware price sanity) +
+  createForexTradeAction (OPEN positions, binary conventions)
+- risk engine contract: evaluateTradeRisk wraps Phase 7 evaluateRisk for every
+  market (never bypasses), structured TradeRiskDecision validated by Zod
+- analytics contract: binary payout-stats + forex price/P&L providers,
+  currency-isolated combineReports
+- tests: 7 new files (88 cases); full suite 1220/1220 on real PostgreSQL;
+  tsc clean; eslint 0 errors; next build exit 0
+- docs: docs/architecture/ (7 files) + PROGRESS.md phase 2 section
+---
+ PROGRESS.md                                   |  46 +++
+ docs/architecture/ANALYTICS_CONTRACT.md       |  51 +++
+ docs/architecture/MARKET_REGISTRY.md          |  65 ++++
+ .../architecture/MULTI_MARKET_ARCHITECTURE.md |  71 ++++
+ .../PHASE_2_IMPLEMENTATION_REPORT.md          | 101 +++++
+ docs/architecture/RISK_ENGINE_CONTRACT.md     |  58 +++
+ docs/architecture/TRADING_ACCOUNT_MODEL.md    |  39 ++
+ docs/architecture/UNIFIED_TRADE_MODEL.md      |  58 +++
+ .../migration.sql                             |  76 ++++
+ prisma/migrations/migration_lock.toml         |   2 +-
+ prisma/schema.prisma                          | 111 ++++++
+ src/lib/analytics/binary-provider.ts          |  67 ++++
+ src/lib/analytics/combine.ts                  |  57 +++
+ src/lib/analytics/contract.ts                 | 148 ++++++++
+ src/lib/analytics/forex-provider.ts           |  85 +++++
+ src/lib/markets/registry.ts                   | 159 ++++++++
+ src/lib/validation.ts                         | 119 ++++++
+ src/server/actions/accounts.ts                |   9 +
+ src/server/actions/forex-trades.ts            | 233 ++++++++++++
+ src/server/lib/risk/contract.ts               | 187 ++++++++++
+ src/server/lib/risk/engine.ts                 | 269 ++++++++++++++
+ src/server/lib/trade-core.ts                  | 206 +++++++++++
+ tests/multi-market/analytics.test.ts          | 227 ++++++++++++
+ tests/multi-market/forex-trade-action.test.ts | 343 +++++++++++++++++
+ tests/multi-market/market-registry.test.ts    | 120 ++++++
+ tests/multi-market/migration.test.ts          | 107 ++++++
+ tests/multi-market/risk-contract.test.ts      | 350 ++++++++++++++++++
+ tests/multi-market/trade-core.test.ts         | 134 +++++++
+ tests/multi-market/trade-validation.test.ts   | 178 +++++++++
+ 29 files changed, 3675 insertions(+), 1 deletion(-)
+ create mode 100644 docs/architecture/ANALYTICS_CONTRACT.md
+ create mode 100644 docs/architecture/MARKET_REGISTRY.md
+ create mode 100644 docs/architecture/MULTI_MARKET_ARCHITECTURE.md
+ create mode 100644 docs/architecture/PHASE_2_IMPLEMENTATION_REPORT.md
+ create mode 100644 docs/architecture/RISK_ENGINE_CONTRACT.md
+ create mode 100644 docs/architecture/TRADING_ACCOUNT_MODEL.md
+ create mode 100644 docs/architecture/UNIFIED_TRADE_MODEL.md
+ create mode 100644 prisma/migrations/20261124120000_phase2_multi_market_core/migration.sql
+ create mode 100644 src/lib/analytics/binary-provider.ts
+ create mode 100644 src/lib/analytics/combine.ts
+ create mode 100644 src/lib/analytics/contract.ts
+ create mode 100644 src/lib/analytics/forex-provider.ts
+ create mode 100644 src/lib/markets/registry.ts
+ create mode 100644 src/server/actions/forex-trades.ts
+ create mode 100644 src/server/lib/risk/contract.ts
+ create mode 100644 src/server/lib/risk/engine.ts
+ create mode 100644 src/server/lib/trade-core.ts
+ create mode 100644 tests/multi-market/analytics.test.ts
+ create mode 100644 tests/multi-market/forex-trade-action.test.ts
+ create mode 100644 tests/multi-market/market-registry.test.ts
+ create mode 100644 tests/multi-market/migration.test.ts
+ create mode 100644 tests/multi-market/risk-contract.test.ts
+ create mode 100644 tests/multi-market/trade-core.test.ts
+ create mode 100644 tests/multi-market/trade-validation.test.ts
+
+diff --git a/PROGRESS.md b/PROGRESS.md
+index 666db52..d1fd724 100644
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -1562,3 +1562,49 @@ configs were **not modified** in this phase. All findings verified against commi
+ - **Status**: Phase 1 audit COMPLETE (all 10 acceptance criteria met — see
+   FINAL_REPORT §14). Phase 2 must start at P0 (security fail-closed fixes, CI
+   database) and P1-1 (migration-baseline heal) before any Forex work.
++
++---
++
++## Phase 2 — Multi-Market Core Architecture (2026-11-24)
++
++Shared-infrastructure phase. Binary behavior untouched: `trades.ts`, `risk-check.ts`,
++`src/lib/calc/*`, `src/lib/staking/*` are byte-identical to the Phase 1 audit commit.
++
++- **Market registry**: `src/lib/markets/registry.ts` — `BINARY_OPTIONS` + `FOREX` only,
++  capability matrix, Zod validation, strict account-market matching (legacy null-market
++  accounts resolve to BINARY_OPTIONS and reject forex).
++- **Account model (additive)**: `TradingAccount.market` (nullable), `leverage`,
++  `marginCurrency`, `equity`, `equityUpdatedAt`; create/update actions accept + audit
++  `market`. All legacy rows keep `market = null` ≡ BINARY_OPTIONS.
++- **Unified trade core**: `Trade.market` discriminator (default BINARY_OPTIONS, backfills
++  every legacy row), 1:1 `ForexTradeDetail` side table (lots/entry/exit/SL/TP/commission/
++  swap/R/riskAmount), `src/server/lib/trade-core.ts` discriminated-union mapper +
++  ownership-scoped loaders, `createForexTradeSchema` with direction-aware price sanity,
++  `createForexTradeAction` (OPEN positions only; conventions identical to the binary path).
++  Neutral-placeholder contract on forex spine rows (direction mirror, stake=risk snapshot,
++  payout=0, expiry=0) — tested.
++- **Risk engine contract**: `src/server/lib/risk/{contract,engine}.ts` — `evaluateTradeRisk`
++  WRAPS Phase 7 `evaluateRisk()` for every market (never bypasses), adds
++  `MARKET_NOT_ALLOWED`/`ACCOUNT_NOT_FOUND` blocks, structured `TradeRiskDecision`
++  (allowed/severity/reasonCodes/warnings/violatedRules/recommendedAction/
++  remainingRiskBudget/evaluatedAt) validated by Zod. Forex quantitative rules are Phase 3;
++  RiskProfile forex config columns reserved (nullable).
++- **Analytics contract**: `src/lib/analytics/*` — binary payout-statistics provider (reuses
++  the verified calc engine), forex price/P&L provider, `combineReports` with per-currency
++  buckets and a `mixedCurrencies` flag; payout stats and pip/R stats never cross markets.
++- **Migration**: `prisma/migrations/20261124120000_phase2_multi_market_core` — generated via
++  `prisma migrate diff` (offline), strictly additive, applied against a REAL PostgreSQL 16
++  seeded with binary data: **51/51 preservation checks passed** (row counts, balances,
++  trade rows byte-identical; legacy rows backfilled to BINARY_OPTIONS; new columns NULL;
++  zero FK orphans). `migration_lock.toml` → postgresql. M0 baseline heal still pending
++  (production-only step).
++- **Verification**: full suite **1220/1220 passed (55/55 files)** on real PostgreSQL —
++  includes the 190 cases CI cannot run without `DATABASE_URL` (CI fix stays backlog P0-4);
++  new DB-dependent tests skip cleanly in DB-less CI. `tsc --noEmit` clean; eslint 0 errors
++  (1 pre-existing warning); `next build` exit 0. Phase 1 independent math script re-run:
++  33/33.
++- **Docs**: `docs/architecture/` — MULTI_MARKET_ARCHITECTURE, MARKET_REGISTRY,
++  TRADING_ACCOUNT_MODEL, UNIFIED_TRADE_MODEL, RISK_ENGINE_CONTRACT, ANALYTICS_CONTRACT,
++  PHASE_2_IMPLEMENTATION_REPORT (full 12-item report + acceptance self-assessment).
++- **Status**: Phase 2 COMPLETE (13/13 acceptance criteria — see implementation report §10).
++  Phase 3 (forex calculation engine + close flows) NOT started, per instructions.
+diff --git a/docs/architecture/ANALYTICS_CONTRACT.md b/docs/architecture/ANALYTICS_CONTRACT.md
+new file mode 100644
+index 0000000..8aedca2
+--- /dev/null
++++ b/docs/architecture/ANALYTICS_CONTRACT.md
+@@ -0,0 +1,51 @@
++# Analytics Contract
++
++**Code:** `src/lib/analytics/{contract,binary-provider,forex-provider,combine}.ts` · **Tests:** `tests/multi-market/analytics.test.ts` · **Status:** implemented in Phase 2 (interface + providers; dashboard wiring is Phase 3)
++
++## 1. Market-specific providers, unified envelope
++
++```ts
++interface MarketAnalyticsProvider<TInput, TMetrics> {
++  readonly market: MarketKey;
++  compute(input: TInput[], currency: string, accountIds?: string[]): AnalyticsReport<TMetrics>;
++}
++interface AnalyticsReport<TMetrics> {
++  market: MarketKey;
++  currency: string; // ALL monetary metrics are in this currency
++  accountIds: string[];
++  metrics: TMetrics;
++}
++```
++
++- **Binary provider** (`binaryAnalyticsProvider.compute(tradeLikes[], currency)`) — payout-statistic family, computed with the existing verified engine (`calc/rates.ts`, `calc/equity.ts`): winRate/lossRate/tieRate, averagePayout, breakEvenWinRate, expectancyPerTrade (account ccy), expectancyInR, profitFactor (null when undefined), netPL, totalStaked (Σ stakes of closed trades), longest win/loss streaks, maxDrawdown(+percent).
++- **Forex provider** (`forexAnalyticsProvider.compute(unifiedTrades[], currency)`) — price/P&L family: netPL, sampleSize (closed only), openPositions, totalLots (open + closed), averageR / averagePips / totalPips (null when not recorded — the Phase 3 engine produces them), expectancyPerTrade, profitFactor, maxDrawdown(+percent). Computes ONLY from recorded values; no pip-value conversion exists yet.
++
++Both metric payloads are Zod-validated (`binaryMetricsSchema` / `forexMetricsSchema`; non-finite numbers are rejected, `null` is used instead of NaN).
++
++## 2. Unified combining — the currency discipline
++
++`combineReports(reports: AnalyticsReport[]) → CombinedAnalytics`:
++
++```ts
++{
++  byCurrency: { currency; netPL; trades; markets: MarketKey[] }[];  // one bucket per currency
++  mixedCurrencies: boolean;   // true when >1 currency — NOTHING was converted
++  totalTrades: number;        // market-blind count, safe to sum
++  markets: MarketKey[];
++}
++```
++
++Hard rules (tested):
++
++1. **Only market-blind money combines**: realized net P/L and trade counts. Binary payout rates, forex pips and R-multiples never appear in the combined shape (tests assert `winRate`, `averagePayout`, `averageR`, `totalPips` are absent from it).
++2. **Never sum across currencies**: USD and EUR produce separate buckets and `mixedCurrencies: true`. There is deliberately NO `totalPL` field the UI could mistake for a cross-currency sum — the app has no FX-rate source yet (Phase 1 gap #4), so an implicit conversion would be a correctness bug.
++3. Same-currency reports merge into one bucket with both markets tagged.
++
++## 3. Input contracts
++
++- Binary provider input: `TradeLike[]` (the existing calc-layer shape) — closed trades; OPEN rows are dropped by `normalizeTrades` exactly as the dashboard does today.
++- Forex provider input: `UnifiedTrade[]` (from `trade-core.ts`) — filters to forex rows, splits open vs closed, reads realized P/L from the spine and R/pips/lots from the detail row.
++
++## 4. Phase boundaries
++
++Phase 2 ships the interface + providers + combining and their tests. Dashboard/analytics-page wiring, currency-preference handling, and any conversion story are Phase 3 work and must reuse this contract (never call `computeStats` raw from UI code for multi-market views).
+diff --git a/docs/architecture/MARKET_REGISTRY.md b/docs/architecture/MARKET_REGISTRY.md
+new file mode 100644
+index 0000000..f3016cf
+--- /dev/null
++++ b/docs/architecture/MARKET_REGISTRY.md
+@@ -0,0 +1,65 @@
++# Market Registry
++
++**Code:** `src/lib/markets/registry.ts` · **Tests:** `tests/multi-market/market-registry.test.ts` · **Status:** implemented in Phase 2
++
++## Purpose
++
++The registry is the single source of truth for (a) which markets exist, (b) what each market can do. Before Phase 2 the only "market" concept was the binary-options journal; Phase 2 introduces market identity without scattering `if (market === "FOREX")` comparisons through the codebase.
++
++## API
++
++```ts
++export const MARKET_KEYS = ["BINARY_OPTIONS", "FOREX"] as const;
++export type MarketKey = (typeof MARKET_KEYS)[number];
++export const marketKeySchema: z.ZodEnum<["BINARY_OPTIONS", "FOREX"]>;
++
++export interface MarketCapabilities {
++  supportsEquity: boolean; // live equity incl. floating P/L
++  supportsFloatingPL: boolean; // unrealized P/L exists
++  supportsMarginAndLeverage: boolean;
++  supportsPartialClose: boolean;
++  positionSizingMode: "STAKE" | "LOTS";
++  hasExpiry: boolean;
++  pnlBasis: "PAYOUT" | "PRICE_DELTA";
++  analyticsFamily: "PAYOUT_STATS" | "PRICE_PNL_STATS";
++}
++
++export const MARKET_REGISTRY: Readonly<Record<MarketKey, MarketDefinition>>;
++export function isMarketKey(value: unknown): value is MarketKey;
++export function getMarketDefinition(key: MarketKey): MarketDefinition;
++export function marketsWithCapability<K>(
++  capability: K,
++  expected: MarketCapabilities[K],
++): MarketKey[];
++export function resolveAccountMarket(account: { market: MarketKey | null }): MarketKey;
++export function accountAcceptsMarket(
++  account: { market: MarketKey | null },
++  proposal: MarketKey,
++): boolean;
++```
++
++## Capability matrix (Phase 2 facts)
++
++| Capability            | BINARY_OPTIONS                | FOREX                                              |
++| --------------------- | ----------------------------- | -------------------------------------------------- |
++| Position sizing       | `STAKE`                       | `LOTS`                                             |
++| P/L basis             | `PAYOUT` (win = stake×payout) | `PRICE_DELTA` (engine: Phase 3)                    |
++| Expiry                | yes (`expiryMinutes`)         | no                                                 |
++| Equity / floating P/L | no                            | yes                                                |
++| Margin + leverage     | no                            | yes                                                |
++| Partial close         | no                            | yes (market capability; the _feature_ is Phase 3+) |
++| Analytics family      | payout stats                  | price/P&L stats                                    |
++
++## Account-market semantics (strict, deliberate)
++
++- `TradingAccount.market` is **nullable**. `null` = legacy/unrestricted account; `resolveAccountMarket` returns `BINARY_OPTIONS` for it — every pre-Phase-2 account behaves exactly as before.
++- `accountAcceptsMarket` requires an **exact match**: legacy and BINARY_OPTIONS-pinned accounts accept binary trades only; a FOREX-pinned account accepts forex trades only. Mixing markets on one account is a conscious Phase 3+ product decision, not an accident.
++- Enforcement point for trading: `createForexTradeAction` (registry check) and `evaluateTradeRisk` (contract rule `MARKET_NOT_ALLOWED`).
++
++## Extensibility
++
++Adding a market in a later phase = one entry in `MARKET_REGISTRY` + one key in `MARKET_KEYS` (+ schema enum migration). The compile-time exhaustiveness guard (`_exhaustive`) and the runtime tests force every new entry to declare full capabilities. **Not** added in Phase 2 by design: cryptocurrency, stocks, futures.
++
++## Framework-freeness
++
++The module imports only `zod`. `MarketKey` is structurally identical to the Prisma `Market` enum, so Prisma values flow in and out without conversion, but the registry stays unit-testable without a database — the same discipline as `src/lib/calc`.
+diff --git a/docs/architecture/MULTI_MARKET_ARCHITECTURE.md b/docs/architecture/MULTI_MARKET_ARCHITECTURE.md
+new file mode 100644
+index 0000000..22d1211
+--- /dev/null
++++ b/docs/architecture/MULTI_MARKET_ARCHITECTURE.md
+@@ -0,0 +1,71 @@
++# Multi-Market Architecture (Phase 2)
++
++**Status:** implemented in Phase 2 · **Phase 1 blueprint:** `docs/audit/PHASE_1_ARCHITECTURE_BLUEPRINT.md` · **Scope discipline:** shared infrastructure only — the forex calculation engine (pip value, position sizing, margin, realized P/L, close flows) is deliberately Phase 3.
++
++## 1. The one-paragraph design
++
++The existing Binary Options journal stays byte-for-byte what it was: the `Trade` table keeps its binary-native columns (`stake`, `payoutPercent`, `expiryMinutes`, `direction CALL/PUT`), the balance engine keeps deriving `currentBalance = startingBalance + Σ transactions + Σ trade.profitLoss`, and every binary action path is untouched. Multi-market support is layered on top of that spine additively: a `market` discriminator on `Trade` and `TradingAccount` (nullable on accounts), a 1:1 `ForexTradeDetail` side-table for forex specifics, a centralized market registry with capability flags, a unified risk-engine contract that **wraps** (never replaces) the Phase 7 `evaluateRisk()`, market-scoped analytics providers with currency-isolated combining, and a `createForexTradeAction` that follows the exact conventions of the binary path.
++
++## 2. Components (all shipped in Phase 2)
++
++| Component                                       | Code                                                                                                                                                             | Doc                              |
++| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
++| Market registry (identity + capabilities + Zod) | `src/lib/markets/registry.ts`                                                                                                                                    | `MARKET_REGISTRY.md`             |
++| Account market support                          | `TradingAccount.market/leverage/marginCurrency/equity` columns, `createTradingAccountAction`/`updateTradingAccountAction` wiring                                 | `TRADING_ACCOUNT_MODEL.md`       |
++| Unified trade core                              | `Trade.market` column + `ForexTradeDetail` table, `src/server/lib/trade-core.ts`, forex schemas in `src/lib/validation.ts`, `src/server/actions/forex-trades.ts` | `UNIFIED_TRADE_MODEL.md`         |
++| Risk engine contract                            | `src/server/lib/risk/contract.ts` + `engine.ts` (wraps `evaluateRisk`)                                                                                           | `RISK_ENGINE_CONTRACT.md`        |
++| Analytics contract                              | `src/lib/analytics/{contract,binary-provider,forex-provider,combine}.ts`                                                                                         | `ANALYTICS_CONTRACT.md`          |
++| Migration                                       | `prisma/migrations/20261124120000_phase2_multi_market_core/` (additive, verified on real Postgres)                                                               | Phase 2 implementation report §6 |
++
++## 3. Diagram
++
++```mermaid
++flowchart TB
++    subgraph SHARED[Shared infrastructure - unchanged behavior]
++        TA[createTradeAction - binary path<br/>evaluateRisk - atomic recompute - audit]
++        AC[accounts - transactions - withdrawals<br/>balance-sync - sessions - goals]
++        BAL[Balance engine<br/>calc/account-balance.ts - market-blind]
++    end
++
++    subgraph MM[Phase 2 multi-market layer]
++        REG[Market Registry<br/>identity + capabilities]
++        CORE[Unified Trade Core<br/>Trade.market + ForexTradeDetail<br/>trade-core.ts mapper]
++        RISK[evaluateTradeRisk V2<br/>wraps evaluateRisk - never bypasses]
++        ANA[Analytics providers<br/>binary payout stats / forex P&L stats<br/>currency-isolated combining]
++        FXA[createForexTradeAction<br/>ownership - validation - V2 risk<br/>atomic spine+detail create]
++    end
++
++    subgraph DATA[Prisma PostgreSQL]
++        T[(Trade spine<br/>market discriminator default BINARY_OPTIONS)]
++        FTD[(ForexTradeDetail 1:1<br/>lots - entry/exit - SL/TP<br/>commission - swap - R)]
++        ACC[(TradingAccount<br/>market nullable - leverage - equity)]
++    end
++
++    TA --> T
++    FXA --> RISK
++    FXA --> T
++    FXA --> FTD
++    REG --> FXA
++    REG --> RISK
++    REG --> ANA
++    T --> CORE
++    FTD --> CORE
++    T --> BAL
++    ACC --> BAL
++    RISK --> CORE
++    ANA --> CORE
++```
++
++## 4. Invariants (enforced by code + tests)
++
++1. **Binary behavior is untouched.** `createTradeAction` still calls `evaluateRisk()` directly; binary rows never get a `ForexTradeDetail`; the binary contract schemas are pinned by regression tests.
++2. **`Trade.profitLoss` is the only realized-P/L sink.** Whatever market produces the number, the balance engine and analytics stay market-blind.
++3. **Ownership everywhere.** Every multi-market loader/action scopes by userId (`getUnifiedTrade`, `evaluateTradeRisk`, `createForexTradeAction`).
++4. **The registry is the only place markets are named.** Feature code branches on capabilities, not on scattered market strings.
++5. **The risk contract adds, never removes.** A market mismatch can only BLOCK; the shared rule-set always runs.
++6. **Currencies never mix.** Analytics combine per-currency and flag mixed currencies instead of converting (no FX-rate source exists yet).
++7. **No execution.** Nothing in this phase places, routes, or auto-executes any order — the platform journals and evaluates only.
++
++## 5. What is intentionally NOT in Phase 2
++
++Forex calculation engine (pip value, position sizing, margin/leverage math, realized/floating P/L, R-multiple production), forex close/partial-close flows, forex UI, MT5 integration, FX-rate conversion, forex-specific risk rules (margin level, open-risk caps, concentration), currency/stocks/crypto/futures markets. Each is queued with rationale in `docs/audit/PHASE_1_PRIORITIZED_BACKLOG.md` (P2/P4) and must not be started before the Phase 2 acceptance report is accepted.
+diff --git a/docs/architecture/PHASE_2_IMPLEMENTATION_REPORT.md b/docs/architecture/PHASE_2_IMPLEMENTATION_REPORT.md
+new file mode 100644
+index 0000000..c4844be
+--- /dev/null
++++ b/docs/architecture/PHASE_2_IMPLEMENTATION_REPORT.md
+@@ -0,0 +1,101 @@
++# Phase 2 Implementation Report — Multi-Market Core Architecture
++
++**Branch:** main · **Base:** `18a5889` (+ Phase 1 audit docs `382c98c`) · **Date:** 2026-11-24 · **Scope discipline honored:** shared infrastructure only; no forex calculation engine, no forex UI, no execution capability.
++
++---
++
++## 1. Files created
++
++| File                                                                      | Purpose                                                                                              |
++| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
++| `src/lib/markets/registry.ts`                                             | Market registry: `MarketKey`, capabilities, Zod schema, account-market resolution                    |
++| `src/server/lib/trade-core.ts`                                            | Unified trade abstraction: `UnifiedTrade` discriminated union, pure mapper, ownership-scoped loaders |
++| `src/server/lib/risk/contract.ts`                                         | Risk decision contract: codes, actions, Zod response schema, reason mapping                          |
++| `src/server/lib/risk/engine.ts`                                           | `evaluateTradeRisk()` orchestrator wrapping the legacy engine                                        |
++| `src/lib/analytics/contract.ts`                                           | Analytics interfaces + Zod metric schemas                                                            |
++| `src/lib/analytics/binary-provider.ts`                                    | Binary payout-statistics provider                                                                    |
++| `src/lib/analytics/forex-provider.ts`                                     | Forex price/P&L statistics provider                                                                  |
++| `src/lib/analytics/combine.ts`                                            | Currency-isolated unified report combining                                                           |
++| `src/server/actions/forex-trades.ts`                                      | `createForexTradeAction` (OPEN positions; binary conventions)                                        |
++| `prisma/migrations/20261124120000_phase2_multi_market_core/migration.sql` | Additive migration (generated by `prisma migrate diff`, applied and verified on real Postgres)       |
++| `tests/multi-market/market-registry.test.ts` (12 tests)                   | Registry identity/capabilities/validation/account semantics                                          |
++| `tests/multi-market/trade-validation.test.ts` (16 tests)                  | Forex schema + binary contract regression guard                                                      |
++| `tests/multi-market/trade-core.test.ts` (6 tests)                         | Mapper + integrity violations                                                                        |
++| `tests/multi-market/risk-contract.test.ts` (15 tests)                     | Code/action mapping, decision mapping, schema validation, legacy-equivalence (DB)                    |
++| `tests/multi-market/analytics.test.ts` (15 tests)                         | Providers + currency isolation                                                                       |
++| `tests/multi-market/migration.test.ts` (11 tests)                         | Additive-only SQL assertions + lock check                                                            |
++| `tests/multi-market/forex-trade-action.test.ts` (13 tests)                | DB integration: account creation, market gating, forex open, isolation, binary regression, V2 risk   |
++| `docs/architecture/*.md` (7 files)                                        | This documentation set                                                                               |
++
++## 2. Files modified
++
++| File                                    | Change                                                                                                                                                                                                                                                             |
++| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
++| `prisma/schema.prisma`                  | +`Market`/`ForexDirection` enums; Trade.market + index + relation; ForexTradeDetail model; TradingAccount.market/leverage/marginCurrency/equity/equityUpdatedAt; RiskProfile forex extensions (6 nullable columns); Instrument spec extension (8 nullable columns) |
++| `prisma/migrations/migration_lock.toml` | `sqlite` → `postgresql` (matches the schema provider — Phase 1 audit D-1 correction)                                                                                                                                                                               |
++| `src/lib/validation.ts`                 | +`createForexTradeSchema` (+direction-aware price sanity), +`forexDirectionSchema`, +`binaryTradeContractSchema`, `createTradingAccountSchema` + optional `market`                                                                                                 |
++| `src/server/actions/accounts.ts`        | create/update accept + persist `market`; audit meta records it                                                                                                                                                                                                     |
++| `PROGRESS.md`                           | Phase 2 section appended                                                                                                                                                                                                                                           |
++
++No binary behavior file was modified: `trades.ts`, `risk-check.ts`, `calc/*`, `staking/*` are byte-identical to the Phase 1 commit.
++
++## 3. Database changes
++
++Additive only (verified by test assertions AND by live application):
++
++- `CREATE TYPE "Market"`, `CREATE TYPE "ForexDirection"`
++- `Trade`: +`market Market NOT NULL DEFAULT 'BINARY_OPTIONS'` (backfills all legacy rows), +index `(market, openedAt)`, +1:1 relation
++- `ForexTradeDetail`: new table (NUMERIC(12,2) lots, NUMERIC(18,8) prices, NUMERIC(18,2) money) + unique trade FK (CASCADE) + instrument FK (SET NULL) + indexes
++- `TradingAccount`: +5 nullable columns · `RiskProfile`: +6 nullable/defaulted columns · `Instrument`: +8 nullable columns
++
++## 4. Migration results (executed, not simulated)
++
++1. Generated by `prisma migrate diff` (datamodel→datamodel, offline) — no hand-written SQL.
++2. **Applied against a real PostgreSQL 16** (embedded zonky binaries on the audit sandbox) that had been built with the pre-Phase-2 schema and seeded with realistic binary data (2 users, 3 accounts, 4 transactions, 7 trades incl. WIN/LOSS/TIE/OPEN + import-provenance row, risk profile, staking plan, session, goal, lockout, notification, audit, balance check, withdrawal rule, tilt event).
++3. **Preservation verification: 51/51 checks passed** — row counts identical on all 40 tables; account balances byte-identical; per-account Σ profitLoss identical; all 7 trade rows byte-identical across 11 fields; every legacy trade `market='BINARY_OPTIONS'`; new columns NULL/default on legacy rows; zero FK orphans; `ForexTradeDetail` created empty.
++4. `migration_lock.toml` → postgresql. **Known remaining foundation gap (unchanged, documented):** the three sqlite-dialect migrations remain in history; the production-heal sequence (baseline reconciliation) stays Phase 1 audit plan M0 — not executed here (requires the real production DB).
++
++## 5. Architecture decisions
++
++1. **Single `Trade` spine + `market` discriminator + 1:1 forex detail table** (over two tables or forex-on-spine) — preserves shared analytics/balance/discipline unchanged, avoids NULL-field ambiguity, keeps binary rows untouched.
++2. **Neutral-placeholder contract** on forex rows for the NOT NULL binary columns (direction mirror LONG→CALL/SHORT→PUT, stake=riskAmount snapshot, payoutPercent=0, expiryMinutes=0) — documented, enforced in the action, tested.
++3. **Registry-driven capabilities** instead of scattered market comparisons; strict account-market matching (legacy = binary-only; FOREX accounts reject binary).
++4. **Risk V2 = wrapper, not replacement** — the Phase 7 engine runs for every market; V2 adds codes/budget/recommendedAction and can only add blocks. Output is Zod-validated.
++5. **Currency isolation in analytics** — per-currency buckets, `mixedCurrencies` flag, no conversion (no FX-rate source exists), combined shape physically cannot hide a cross-currency sum.
++6. **Phase 2 ships OPEN-forex journaling only** — no close/partial-close/P&L engine; positions stay OPEN with P/L 0 until the Phase 3 engine lands.
++
++## 6. Tests executed and results
++
++| Suite                                                  | Environment                               | Result                                                                                                                                                                                 |
++| ------------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| New multi-market tests (7 files, 88 cases)             | with DB                                   | **88/88 passed** (14 pure cases also pass without DB; DB cases skip cleanly via `describe.skipIf`)                                                                                     |
++| Full existing suite (48 files) + new                   | **real PostgreSQL 16** (`riskguard_test`) | **1220/1220 passed (55/55 files)** — includes the 190 cases that failed in CI for lack of `DATABASE_URL`; on a real DB they pass, confirming Phase 1's environmental-failure diagnosis |
++| Same full suite, no DATABASE_URL (CI-equivalent)       | DB-less                                   | 942 passed / 190 skipped-by-environment-failure — unchanged from Phase 1 baseline; CI fix remains backlog P0-4 (not Phase 2 scope)                                                     |
++| `tsc --noEmit`                                         | —                                         | clean                                                                                                                                                                                  |
++| `eslint .`                                             | —                                         | 0 errors (1 pre-existing warning)                                                                                                                                                      |
++| `next build` (standalone, real DATABASE_URL)           | —                                         | exit 0                                                                                                                                                                                 |
++| Migration preservation checks                          | real PostgreSQL 16 + seeded data          | **51/51 passed**                                                                                                                                                                       |
++| Independent Phase 1 binary math script (33 assertions) | —                                         | 33/33 (regression re-run)                                                                                                                                                              |
++
++## 7. Existing features preserved (evidence)
++
++- Full suite green on real Postgres (§6) — every binary workflow test (balance recompute, cross-user isolation, discipline, withdrawals, balance sync, coach, telegram, statement import…) passes.
++- `createTradeAction`/`closeTradeAction`/`risk-check.ts`/`calc/*`/`staking/*` unmodified (git diff shows no change).
++- Binary regression test added inside the multi-market suite: binary trade creation on a legacy account still works and yields `market=BINARY_OPTIONS`, no forex detail row.
++- Phase 1 independent math verification re-run: 33/33.
++
++## 8. Known limitations
++
++1. CI still red (test step) — needs `DATABASE_URL`/postgres service or a skip guard (backlog P0-4); this phase's new DB-dependent tests SKIP cleanly in DB-less CI rather than fail.
++2. The three sqlite-dialect migrations remain in migration history; `prisma migrate deploy` still requires the M0 heal before production use.
++3. Forex positions cannot be closed yet (Phase 3); `equity`/`leverage`/`marginCurrency` and Instrument spec columns are populated by no workflow yet (no UI/engine).
++4. No FX-rate conversion anywhere; analytics refuse to mix currencies rather than convert.
++5. Push to GitHub from this sandbox remains impossible (no credentials); the commit ships as patch/bundle.
++
++## 9. Outstanding issues (inherited, not introduced)
++
++Security backlog P0-1..P0-3 (cron fail-open, Stripe no-op verifier, override fail-open) and P1 set from the Phase 1 audit are **untouched** by this phase and remain the next priorities. The Subscription FK RESTRICT friction (D-5) also remains (M6 planned).
++
++## 10. Phase completion status
++
++**PHASE 2: COMPLETE** against §11 acceptance criteria — all 13 criteria verified: (1) registry implemented ✓ (2) markets separated ✓ (3) accounts support both ✓ (4) shared trade core ✓ (5) market data separated ✓ (6) risk interface ✓ (7) analytics interface ✓ (8) binary records preserved — 51/51 preservation checks ✓ (9) migration verified on real Postgres ✓ (10) existing binary tests pass — 1220/1220 on real DB ✓ (11) new architecture tests pass — 88/88 ✓ (12) tsc + production build pass ✓ (13) documentation matches implementation ✓. **Phase 3 NOT started** (per instructions).
+diff --git a/docs/architecture/RISK_ENGINE_CONTRACT.md b/docs/architecture/RISK_ENGINE_CONTRACT.md
+new file mode 100644
+index 0000000..010bf91
+--- /dev/null
++++ b/docs/architecture/RISK_ENGINE_CONTRACT.md
+@@ -0,0 +1,58 @@
++# Risk Engine Contract
++
++**Code:** `src/server/lib/risk/contract.ts` + `engine.ts` · wraps `src/server/lib/risk-check.ts` (Phase 7) · **Tests:** `tests/multi-market/{risk-contract,forex-trade-action}.test.ts`
++
++## 1. The non-negotiable: wrap, never bypass
++
++`evaluateRisk()` (Phase 7) remains the single implementation of the shared rule-set — lockout, daily loss (percent + flat), weekly loss, daily profit target, consecutive losses, trades/day, open trades, risk-per-trade WARN. `evaluateTradeRisk()` calls it for **every** market. The V2 layer can only ADD a block (`MARKET_NOT_ALLOWED`, `ACCOUNT_NOT_FOUND`); it cannot skip, weaken, or reimplement the shared rules. Test `risk engine V2: matches the legacy engine exactly` pins allowed/severity equality with the legacy engine on the same state.
++
++## 2. Standardized decision shape (Phase 2 spec §5)
++
++```ts
++interface TradeRiskDecision {
++  allowed: boolean;
++  severity: "OK" | "WARN" | "BLOCK";
++  reasonCodes: RiskReasonCode[]; // stable machine codes, priority order
++  warnings: { code; message }[]; // non-blocking advisories
++  violatedRules: { code; severity; message }[]; // legacy wording preserved
++  recommendedAction: RecommendedAction; // PROCEED | REDUCE_SIZE | STOP_TRADING_TODAY |
++  // CLOSE_POSITIONS | WAIT_OVERRIDE_EXPIRY | REVIEW_ACCOUNT
++  remainingRiskBudget: {
++    currency: string | null; // money is account-currency; null = not computable
++    dailyLossRemaining: string | null; // binding cap (percent vs flat) − losses today
++    tradesRemaining: number | null;
++    openSlotsRemaining: number | null;
++    lossStreakRemaining: number | null;
++    riskPerTradeLimit: string | null;
++  };
++  evaluatedAt: string; // ISO timestamp
++  context?: RiskCheckResult["context"]; // legacy Risk-Meter payload, unchanged
++}
++```
++
++Every returned decision is validated against `tradeRiskDecisionSchema` (Zod) before it leaves the engine — a malformed decision is a programming error, not a silent payload.
++
++## 3. Reason-code mapping
++
++Legacy reasons are human-readable strings; codes are derived by a stable prefix table (`reasonCodeForReason`) with `UNCLASSIFIED_RULE` fallback. Codes: `ACTIVE_LOCKOUT`, `DAILY_LOSS_LIMIT`, `DAILY_LOSS_AMOUNT_LIMIT`, `WEEKLY_LOSS_LIMIT`, `DAILY_PROFIT_TARGET_REACHED`, `MAX_CONSECUTIVE_LOSSES`, `MAX_TRADES_PER_DAY`, `MAX_OPEN_TRADES`, `RISK_PER_TRADE_EXCEEDED`, `MARKET_NOT_ALLOWED`, `ACCOUNT_NOT_FOUND`. `recommendedActionForCodes` walks the codes in rule-priority order: first BLOCK wins; WARN-only → `REDUCE_SIZE`. Legacy wording stays the source of truth for text; codes are the source of truth for logic.
++
++## 4. Entry point
++
++```ts
++evaluateTradeRisk(proposal: {
++  userId; tradingAccountId; market: MarketKey;
++  stake?;          // binary
++  direction?;      // binary CALL|PUT
++  riskAmount?;     // forex planned risk (account currency)
++}, opts?: { now?: Date }): Promise<
++  { ok: true; decision: TradeRiskDecision } | { ok: false; error: string }
++>;
++```
++
++Flow: ownership-scoped account lookup → `ACCOUNT_NOT_FOUND` block if missing → registry `MARKET_NOT_ALLOWED` block if the market doesn't match the account → legacy `evaluateRisk` (stake = `stake` for binary, `riskAmount ?? 0` for forex; direction omitted for forex) → profile-aware budget → Zod-validated decision.
++
++## 5. Phase 2 scope boundaries
++
++- **No forex quantitative rules yet** (margin level, total open risk, leverage caps, SL-required, concentration/correlation). `RiskProfile` already carries the nullable forex config columns (`forexRiskPerPositionPercent`, `forexMaxTotalOpenRiskPercent`, `forexMinMarginLevelPercent`, `forexMaxLeverage`, `forexRequireStopLoss` default true, `forexMaxOpenPositions`) reserved for the Phase 3 rule-set.
++- **Binary behavior unchanged:** `createTradeAction` still calls `evaluateRisk()` directly; the V2 engine is additive and its binary branch is behavior-identical (tested).
++- `opts.now` is honored end-to-end for deterministic tests (same convention as the legacy engine).
+diff --git a/docs/architecture/TRADING_ACCOUNT_MODEL.md b/docs/architecture/TRADING_ACCOUNT_MODEL.md
+new file mode 100644
+index 0000000..e4e5a12
+--- /dev/null
++++ b/docs/architecture/TRADING_ACCOUNT_MODEL.md
+@@ -0,0 +1,39 @@
++# Trading Account Model (multi-market)
++
++**Status:** implemented in Phase 2 · **Tests:** `tests/multi-market/forex-trade-action.test.ts`, `tests/multi-market/market-registry.test.ts`
++
++## What changed (additive only)
++
++`TradingAccount` gained five nullable columns — no existing column was touched, no row reinterpreted:
++
++| Column            | Type                                    | Meaning                                                                                                                                                    |
++| ----------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| `market`          | `Market?` (`BINARY_OPTIONS` \| `FOREX`) | Dedicated market. **null = legacy/unrestricted** → resolves to `BINARY_OPTIONS` everywhere (every pre-Phase-2 account is a binary journal account).        |
++| `leverage`        | `Int?`                                  | Forex-only configuration. Informational in Phase 2 (no margin math yet).                                                                                   |
++| `marginCurrency`  | `String?`                               | Forex-only. Defaults to `currency` in Phase 3 flows.                                                                                                       |
++| `equity`          | `Decimal?`                              | Floating-equity snapshot. Only markets with `supportsEquity` (FOREX) may populate it; binary accounts keep `currentBalance` as the single source of truth. |
++| `equityUpdatedAt` | `DateTime?`                             | Freshness marker for `equity`.                                                                                                                             |
++
++## What did NOT change
++
++- Multiple accounts per user, multiple brokers, `type DEMO|REAL`, `currency`, `startingBalance`, `currentBalance`, `isArchived`, `highWaterMark` — all pre-existing and untouched.
++- The balance invariant: `currentBalance = startingBalance + Σ signed(transactions) + Σ trade.profitLoss`, recomputed atomically in every mutation transaction. Forex trades write realized P/L into `Trade.profitLoss` like binary trades do, so the whole cash-flow spine (transactions, withdrawals, balance sync, high-water mark) works unchanged.
++- Account creation/update history: every create/update/archive/restore already writes an `AuditLog` row; the audit meta now also records `market` on create.
++
++## Server actions
++
++- `createTradingAccountAction` accepts an optional `market` field (`marketKeySchema`-validated). Absent → `null` (legacy), so the existing Accounts UI keeps working identically.
++- `updateTradingAccountAction` can pin a market (set-only; cannot clear back to null from the action — clearing is a deliberate act we did not need in Phase 2).
++- Ownership checks unchanged: `findFirst({ id, userId })` before any mutation; archived accounts invisible to trading.
++
++## Market-aware behaviors downstream
++
++- `createForexTradeAction` rejects forex proposals on non-FOREX accounts (`MARKET_NOT_ALLOWED`) — via `accountAcceptsMarket` in the registry and again inside `evaluateTradeRisk` (defense in depth).
++- `resolveAccountMarket()` (registry) is the ONLY place the null-vs-binary resolution is made. Do not write `account.market ?? "BINARY_OPTIONS"` inline anywhere else.
++
++## Integrity tests (run against real Postgres)
++
++1. Creating an account without `market` leaves it null; with `market: "FOREX"` pins it.
++2. An invalid market key (`CRYPTO`) fails Zod validation with a field error.
++3. Forex trade creation on a legacy account is rejected; on a FOREX account it succeeds.
++4. Cross-user account access (A trading on B's account) is rejected by both the action and the risk engine.
+diff --git a/docs/architecture/UNIFIED_TRADE_MODEL.md b/docs/architecture/UNIFIED_TRADE_MODEL.md
+new file mode 100644
+index 0000000..5c2aa10
+--- /dev/null
++++ b/docs/architecture/UNIFIED_TRADE_MODEL.md
+@@ -0,0 +1,58 @@
++# Unified Trade Model (multi-market)
++
++**Code:** `schema.prisma` (Trade, ForexTradeDetail) · `src/server/lib/trade-core.ts` · `src/lib/validation.ts` · `src/server/actions/forex-trades.ts` · **Tests:** `tests/multi-market/{trade-core,trade-validation,forex-trade-action}.test.ts`
++
++## 1. Shape: one spine, market-specific detail
++
++The `Trade` table remains the shared identity + journal spine for BOTH markets. Binary-specific data stays where it always was (spine columns); forex-specific data lives in a 1:1 side table. **No field is forced into a model where it is irrelevant.**
++
++### Shared spine (both markets)
++
++id · userId · tradingAccountId · `market` (discriminator, default `BINARY_OPTIONS`) · asset · strategyId · openedAt · closedAt · result (`WIN|LOSS|TIE|OPEN`) · **profitLoss (realized P/L, account currency, Decimal)** · balanceAfter · setupNotes · tags · screenshotUrl · timeframe · emotion · followedPlan · market-condition snapshot columns (Phase 29) · import provenance (Phase 30.3).
++
++### Binary details — on the spine (unchanged, Phase 5 semantics)
++
++`direction CALL|PUT` · `stake` (Decimal) · `payoutPercent` (Decimal fraction) · `expiryMinutes` (Int) — with the derived `settlesAt = openedAt + expiryMinutes` exposed by the mapper. Outcome semantics: WIN → +stake×payout, LOSS → −stake, TIE → 0 (refund).
++
++### Forex details — `ForexTradeDetail` (1:1, FK → Trade, ON DELETE CASCADE)
++
++`direction LONG|SHORT` · `volumeLots Decimal(12,2)` · `entryPrice Decimal(18,8)` · `exitPrice Decimal(18,8)?` · `stopLoss Decimal(18,8)?` · `takeProfit Decimal(18,8)?` · `pipsMoved Float?` · `commission Decimal(18,2) default 0` (account ccy) · `swap Decimal(18,2) default 0` (signed, account ccy) · `rMultiple Float?` · `riskAmount Decimal(18,2)?` · `instrumentId → Instrument?` (ON DELETE SET NULL) · `closeReason String?` · `exitAt DateTime?`.
++
++Binary trades never have a detail row; forex trades always do. The mapper throws on violations of either invariant (data-corruption detector, covered by tests).
++
++## 2. The neutral-placeholder contract (why forex rows carry binary-shaped values)
++
++`Trade.stake / payoutPercent / expiryMinutes / direction` are NOT NULL legacy columns. The Phase 2 migration must not weaken them (that would touch the binary contract surface), so **forex rows carry neutral placeholders** — enforced and tested:
++
++| Spine column    | Forex-row value                                | Rationale                                                                                                      |
++| --------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
++| `direction`     | mirror of forex side: `LONG→CALL`, `SHORT→PUT` | authoritative direction is `ForexTradeDetail.direction`; the mirror exists only because the column is NOT NULL |
++| `stake`         | planned `riskAmount` snapshot (or 0)           | keeps the discipline-score stake-based rules meaningful for forex                                              |
++| `payoutPercent` | `0`                                            | no binary payout semantics                                                                                     |
++| `expiryMinutes` | `0`                                            | forex positions have no expiry                                                                                 |
++
++Legacy binary rows are untouched by any of this (the migration only ADDs columns).
++
++## 3. TypeScript abstraction
++
++`src/server/lib/trade-core.ts` exposes the discriminated union:
++
++```ts
++type UnifiedTrade =
++  | (TradeCore & { market: "BINARY_OPTIONS"; binary: BinaryTradeDetails; forex: null })
++  | (TradeCore & { market: "FOREX"; binary: null; forex: ForexTradeDetails });
++```
++
++`toUnifiedTrade(row)` is pure (plain-row fixtures testable without Prisma). Ownership-scoped loaders: `getUnifiedTrade(userId, tradeId)` (returns null for other users' rows — tested) and `listUnifiedTradesForAccount(userId, accountId, { market? })`.
++
++## 4. Forex trade creation (Phase 2 scope: OPEN positions only)
++
++`createForexTradeAction` follows the binary path's conventions exactly:
++`requireUser` → `createForexTradeSchema` (direction-aware price sanity: LONG SL < entry < TP; SHORT mirrored; lots 0.01–1000; commission ≥ 0; swap signed) → account ownership + registry market check → `evaluateTradeRisk` (V2, shared rules run) → atomic `$transaction` { Trade(market=FOREX, result=OPEN, profitLoss=0) + ForexTradeDetail + balance recompute + `FOREX_TRADE_OPENED` audit } → revalidate.
++
++**Not implemented in Phase 2 (deliberate):** forex close / partial close / edit / delete flows, pip-value math, realized-P/L production. Until Phase 3's engine lands, forex positions remain OPEN with P/L 0 — journaling of closed forex results arrives with the engine.
++
++## 5. Validation schemas
++
++- `createForexTradeSchema` — full forex input contract incl. cross-field price sanity (`superRefine` attaches errors to the offending field).
++- `binaryTradeContractSchema` — pinned pick of `createTradeSchema` used by regression tests to prove the Phase 5 binary contract did not drift.
+diff --git a/prisma/migrations/20261124120000_phase2_multi_market_core/migration.sql b/prisma/migrations/20261124120000_phase2_multi_market_core/migration.sql
+new file mode 100644
+index 0000000..caa1124
+--- /dev/null
++++ b/prisma/migrations/20261124120000_phase2_multi_market_core/migration.sql
+@@ -0,0 +1,76 @@
++-- CreateEnum
++CREATE TYPE "Market" AS ENUM ('BINARY_OPTIONS', 'FOREX');
++
++-- CreateEnum
++CREATE TYPE "ForexDirection" AS ENUM ('LONG', 'SHORT');
++
++-- AlterTable
++ALTER TABLE "TradingAccount" ADD COLUMN     "equity" DECIMAL(65,30),
++ADD COLUMN     "equityUpdatedAt" TIMESTAMP(3),
++ADD COLUMN     "leverage" INTEGER,
++ADD COLUMN     "marginCurrency" TEXT,
++ADD COLUMN     "market" "Market";
++
++-- AlterTable
++ALTER TABLE "Trade" ADD COLUMN     "market" "Market" NOT NULL DEFAULT 'BINARY_OPTIONS';
++
++-- AlterTable
++ALTER TABLE "RiskProfile" ADD COLUMN     "forexMaxLeverage" INTEGER,
++ADD COLUMN     "forexMaxOpenPositions" INTEGER,
++ADD COLUMN     "forexMaxTotalOpenRiskPercent" DECIMAL(65,30),
++ADD COLUMN     "forexMinMarginLevelPercent" DECIMAL(65,30),
++ADD COLUMN     "forexRequireStopLoss" BOOLEAN NOT NULL DEFAULT true,
++ADD COLUMN     "forexRiskPerPositionPercent" DECIMAL(65,30);
++
++-- AlterTable
++ALTER TABLE "Instrument" ADD COLUMN     "commissionPerLot" DOUBLE PRECISION,
++ADD COLUMN     "contractSize" DOUBLE PRECISION,
++ADD COLUMN     "digits" INTEGER,
++ADD COLUMN     "swapLong" DOUBLE PRECISION,
++ADD COLUMN     "swapShort" DOUBLE PRECISION,
++ADD COLUMN     "volumeMax" DOUBLE PRECISION,
++ADD COLUMN     "volumeMin" DOUBLE PRECISION,
++ADD COLUMN     "volumeStep" DOUBLE PRECISION;
++
++-- CreateTable
++CREATE TABLE "ForexTradeDetail" (
++    "id" TEXT NOT NULL,
++    "tradeId" TEXT NOT NULL,
++    "direction" "ForexDirection" NOT NULL,
++    "volumeLots" DECIMAL(12,2) NOT NULL,
++    "entryPrice" DECIMAL(18,8) NOT NULL,
++    "exitPrice" DECIMAL(18,8),
++    "stopLoss" DECIMAL(18,8),
++    "takeProfit" DECIMAL(18,8),
++    "pipsMoved" DOUBLE PRECISION,
++    "commission" DECIMAL(18,2) NOT NULL DEFAULT 0,
++    "swap" DECIMAL(18,2) NOT NULL DEFAULT 0,
++    "rMultiple" DOUBLE PRECISION,
++    "riskAmount" DECIMAL(18,2),
++    "instrumentId" TEXT,
++    "closeReason" TEXT,
++    "exitAt" TIMESTAMP(3),
++    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updatedAt" TIMESTAMP(3) NOT NULL,
++
++    CONSTRAINT "ForexTradeDetail_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateIndex
++CREATE UNIQUE INDEX "ForexTradeDetail_tradeId_key" ON "ForexTradeDetail"("tradeId");
++
++-- CreateIndex
++CREATE INDEX "ForexTradeDetail_instrumentId_idx" ON "ForexTradeDetail"("instrumentId");
++
++-- CreateIndex
++CREATE INDEX "ForexTradeDetail_direction_idx" ON "ForexTradeDetail"("direction");
++
++-- CreateIndex
++CREATE INDEX "Trade_market_openedAt_idx" ON "Trade"("market", "openedAt");
++
++-- AddForeignKey
++ALTER TABLE "ForexTradeDetail" ADD CONSTRAINT "ForexTradeDetail_tradeId_fkey" FOREIGN KEY ("tradeId") REFERENCES "Trade"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "ForexTradeDetail" ADD CONSTRAINT "ForexTradeDetail_instrumentId_fkey" FOREIGN KEY ("instrumentId") REFERENCES "Instrument"("id") ON DELETE SET NULL ON UPDATE CASCADE;
++
+diff --git a/prisma/migrations/migration_lock.toml b/prisma/migrations/migration_lock.toml
+index 2a5a444..044d57c 100644
+--- a/prisma/migrations/migration_lock.toml
++++ b/prisma/migrations/migration_lock.toml
+@@ -1,3 +1,3 @@
+ # Please do not edit this file manually
+ # It should be added in your version-control system (e.g., Git)
+-provider = "sqlite"
++provider = "postgresql"
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 54545ba..08b681a 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -49,6 +49,23 @@ enum TradeResult {
+   OPEN
+ }
+ 
++// Phase 2 (multi-market) — which market a trade (or account) belongs to.
++// Every existing row becomes BINARY_OPTIONS via the default, so the migration
++// is purely additive and no legacy data is reinterpreted.
++enum Market {
++  BINARY_OPTIONS
++  FOREX
++}
++
++// Phase 2 (multi-market) — forex-only direction. Binary keeps TradeDirection
++// (CALL/PUT) on the Trade spine; forex direction lives on ForexTradeDetail and
++// is mirrored onto Trade.direction (LONG→CALL, SHORT→PUT) only because the
++// spine column is NOT NULL and must stay untouched for legacy rows.
++enum ForexDirection {
++  LONG
++  SHORT
++}
++
+ enum TradeEmotion {
+   CALM
+   CONFIDENT
+@@ -430,6 +447,21 @@ model TradingAccount {
+   /// by `trackHighWaterMark()` whenever the Withdrawal page or dashboard reads
+   /// the status for a HIGH_WATER_MARK-baseline rule. null = not yet tracked.
+   highWaterMark   Decimal?
++  /// Phase 2 (multi-market): dedicated market for this account.
++  /// null = unrestricted/legacy account (resolveAccountMarket treats it as
++  /// BINARY_OPTIONS — every pre-Phase-2 account is binary). FOREX accounts
++  /// gate forex trade creation; BINARY_OPTIONS accounts gate forex out.
++  market          Market?
++  /// Phase 2 (multi-market): forex-only account configuration. Null for
++  /// binary accounts. Leverage is informational until the Phase 3 forex
++  /// engine consumes it (no margin math in Phase 2).
++  leverage        Int?
++  marginCurrency  String?
++  /// Phase 2: floating equity snapshot. Only populated for markets whose
++  /// registry capabilities include supportsEquity (FOREX); binary accounts
++  /// leave it null — currentBalance remains the single source of truth.
++  equity          Decimal?
++  equityUpdatedAt DateTime?
+   createdAt       DateTime     @default(now())
+   updatedAt       DateTime     @updatedAt
+ 
+@@ -516,6 +548,10 @@ model Trade {
+   tradingAccountId String
+   strategyId       String?
+ 
++  // Phase 2 (multi-market): discriminator. Default BINARY_OPTIONS means the
++  // migration backfills every legacy row without touching any other column.
++  market           Market         @default(BINARY_OPTIONS)
++
+   asset            String
+   direction        TradeDirection
+   stake            Decimal       
+@@ -557,6 +593,10 @@ model Trade {
+   strategy        Strategy?      @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+   importBatch     ImportBatch?   @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+   tiltEvents     TiltEvent[]
++  /// Phase 2 (multi-market): 1:1 forex specifics. Binary trades have no
++  /// detail row; forex trades always do. See ForexTradeDetail for why the
++  /// binary-native columns above are neutral placeholders on forex rows.
++  forexDetail   ForexTradeDetail?
+ 
+   @@index([userId, openedAt])
+   @@unique([userId, source, externalId])
+@@ -564,6 +604,55 @@ model Trade {
+   @@index([userId, result])
+   @@index([userId, asset])
+   @@index([strategyId])
++  @@index([market, openedAt])
++}
++
++// ──────────────────────────────────────────────────────────────────────────────
++// ForexTradeDetail — Phase 2 (multi-market). All forex-specific trade data in
++// a 1:1 side table, so the shared Trade spine keeps its binary-native columns
++// untouched and legacy rows are never reinterpreted. Realized P/L still lands
++// on Trade.profitLoss (Decimal, account currency) so the balance engine,
++// analytics and discipline scoring keep working unchanged.
++//
++// Phase 2 scope: open-position records + market-specific validation. The forex
++// calculation engine (pip value, position sizing, margin, close P/L) is
++// deliberately NOT implemented until Phase 3 — see
++// docs/architecture/UNIFIED_TRADE_MODEL.md.
++// ──────────────────────────────────────────────────────────────────────────────
++
++model ForexTradeDetail {
++  id          String         @id @default(cuid())
++  tradeId     String         @unique
++  trade       Trade          @relation(fields: [tradeId], references: [id], onDelete: Cascade)
++  direction   ForexDirection
++  /// Volume in standard lots (0.01 = micro lot). NUMERIC(12,2) — lot steps.
++  volumeLots  Decimal        @db.Decimal(12, 2)
++  /// Prices NUMERIC(18,8): 5-digit majors, 3-digit JPY pairs, metals fit too.
++  entryPrice  Decimal        @db.Decimal(18, 8)
++  exitPrice   Decimal?       @db.Decimal(18, 8)
++  stopLoss    Decimal?       @db.Decimal(18, 8)
++  takeProfit  Decimal?       @db.Decimal(18, 8)
++  /// Observed pip movement at close (Float — derived statistic, not money).
++  pipsMoved   Float?
++  /// Commission + swap in ACCOUNT currency (signed: swap may be negative).
++  commission  Decimal        @default(0) @db.Decimal(18, 2)
++  swap        Decimal        @default(0) @db.Decimal(18, 2)
++  /// R-multiple (realized P/L ÷ planned risk) and the planned risk amount in
++  /// account currency. Populated by the Phase 3 engine at close; nullable now.
++  rMultiple   Float?
++  riskAmount  Decimal?       @db.Decimal(18, 2)
++  /// Optional link to the Instrument row (bid/ask + spec source). SetNull so
++  /// deleting an instrument never deletes trade history.
++  instrumentId String?
++  instrument  Instrument?    @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
++  /// "MANUAL" | "SL" | "TP" | ... — why the position closed. null while open.
++  closeReason String?
++  exitAt      DateTime?
++  createdAt   DateTime       @default(now())
++  updatedAt   DateTime       @updatedAt
++
++  @@index([instrumentId])
++  @@index([direction])
+ }
+ 
+ // ──────────────────────────────────────────────────────────────────────────────
+@@ -591,6 +680,16 @@ model RiskProfile {
+   stakeEscalationFactor Decimal? // default 1.5 — multiplier vs median stake
+   maxTradesPerHour     Int?      // default 6 — rapid trading threshold
+   lockoutEnabled           Boolean   @default(true)
++  // ── Phase 2 (multi-market): forex-specific risk extensions. All nullable —
++  // they gate NOTHING in Phase 2 (the forex risk rule-set ships in Phase 3
++  // per docs/architecture/RISK_ENGINE_CONTRACT.md) and every existing profile
++  // keeps its exact current semantics.
++  forexRiskPerPositionPercent    Decimal?  // max risk per forex position, % of balance
++  forexMaxTotalOpenRiskPercent   Decimal?  // max Σ open-position risk, % of balance
++  forexMinMarginLevelPercent     Decimal?  // floor for equity/margin, %
++  forexMaxLeverage               Int?      // account-level cap
++  forexRequireStopLoss           Boolean   @default(true)
++  forexMaxOpenPositions          Int?
+   createdAt                DateTime  @default(now())
+   updatedAt                DateTime  @updatedAt
+ 
+@@ -1266,11 +1365,23 @@ model Instrument {
+   pipSize   Float
+   isActive  Boolean  @default(true)
+   isMajor   Boolean  @default(false)
++  // ── Phase 2 (multi-market): forex trading spec. All nullable — the market
++  // data pipeline keeps its current shape and the seeding worker backfills
++  // these for forex instruments. Not consumed by any calculation in Phase 2.
++  contractSize    Float?
++  volumeMin       Float?
++  volumeMax       Float?
++  volumeStep      Float?
++  commissionPerLot Float?
++  swapLong        Float?
++  swapShort       Float?
++  digits          Int?
+   candles   Candle[]
+   hourlyStats HourlyVolatilityStat[]
+   marketCondition MarketCondition?
+   brokerMaps BrokerInstrumentMap[]
+   marketFavorites MarketFavorite[]
++  forexTradeDetails ForexTradeDetail[]
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+ }
+diff --git a/src/lib/analytics/binary-provider.ts b/src/lib/analytics/binary-provider.ts
+new file mode 100644
+index 0000000..10a936f
+--- /dev/null
++++ b/src/lib/analytics/binary-provider.ts
+@@ -0,0 +1,67 @@
++/**
++ * Phase 2 — Binary Options analytics provider.
++ *
++ * Wraps the existing, independently-verified calc engine (calc/rates.ts,
++ * calc/equity.ts) — the SAME functions that power the dashboard today. The
++ * provider layer adds the market + currency envelope so reports can be
++ * combined without leaking metrics across markets.
++ */
++import { computeStats, countTrades } from "@/lib/calc/rates";
++import { computeEquityStats } from "@/lib/calc/equity";
++import { normalizeTrades } from "@/lib/calc/normalize";
++import type { TradeLike } from "@/lib/calc/types";
++import {
++  binaryMetricsSchema,
++  type AnalyticsReport,
++  type BinaryAnalyticsMetrics,
++  type MarketAnalyticsProvider,
++} from "./contract";
++
++export class BinaryAnalyticsProvider implements MarketAnalyticsProvider<
++  TradeLike,
++  BinaryAnalyticsMetrics
++> {
++  readonly market = "BINARY_OPTIONS" as const;
++
++  compute(
++    trades: TradeLike[],
++    currency: string,
++    accountIds: string[] = [],
++  ): AnalyticsReport<BinaryAnalyticsMetrics> {
++    const stats = computeStats(trades);
++    // Equity walk starts at 0 and accumulates realized P/L — drawdown is
++    // computed on the P/L curve, independent of any starting balance.
++    const equity = computeEquityStats(trades, 0);
++    // Total staked = Σ stakes over CLOSED trades (wins + losses + ties).
++    const totalStaked = normalizeTrades(trades).reduce((acc, t) => acc + t.stake, 0);
++    const counts = countTrades(normalizeTrades(trades));
++
++    const metrics: BinaryAnalyticsMetrics = {
++      sampleSize: counts.total,
++      winRate: stats.winRate,
++      lossRate: stats.lossRate,
++      tieRate: stats.tieRate,
++      averagePayout: stats.averagePayout,
++      breakEvenWinRate: stats.breakEvenWinRate,
++      expectancyPerTrade: stats.expectancyPerTrade,
++      expectancyInR: stats.expectancyInR,
++      profitFactor: Number.isFinite(stats.profitFactor) ? stats.profitFactor : null,
++      netPL: stats.netProfit,
++      totalStaked,
++      longestWinStreak: equity.streaks.longestWinStreak,
++      longestLossStreak: equity.streaks.longestLossStreak,
++      maxDrawdown: equity.drawdown.maxDrawdown,
++      maxDrawdownPercent: equity.drawdown.maxDrawdownPercent,
++    };
++
++    return {
++      market: this.market,
++      currency,
++      accountIds,
++      metrics: binaryMetricsSchema.parse(metrics) as BinaryAnalyticsMetrics,
++    };
++  }
++}
++
++/** Singleton instance for service wiring. */
++export const binaryAnalyticsProvider = new BinaryAnalyticsProvider();
+diff --git a/src/lib/analytics/combine.ts b/src/lib/analytics/combine.ts
+new file mode 100644
+index 0000000..dc6bf18
+--- /dev/null
++++ b/src/lib/analytics/combine.ts
+@@ -0,0 +1,57 @@
++/**
++ * Phase 2 — Unified reporting: combine market analytics reports into one
++ * cross-market view WITHOUT mixing incompatible metrics.
++ *
++ * Rules enforced here (docs/architecture/ANALYTICS_CONTRACT.md):
++ *   - Only market-blind money (realized net P/L) and trade counts combine.
++ *   - P/L is aggregated PER CURRENCY. There is no FX conversion in the app
++ *     yet (Phase 1 gap analysis #4), so two currencies produce two buckets
++ *     and `mixedCurrencies: true` — never an implicit sum.
++ *   - Payout stats (binary) and pip/R stats (forex) stay inside their own
++ *     market reports and never leak into the combined shape.
++ */
++import type { MarketKey } from "@/lib/markets/registry";
++import { combinedAnalyticsSchema, type AnalyticsReport, type CombinedAnalytics } from "./contract";
++
++type AnyReport = AnalyticsReport<{ netPL: number; sampleSize?: number; openPositions?: number }>;
++
++/**
++ * Combine any set of market reports (binary, forex, or both). Reports carry
++ * their own currency; each currency becomes one bucket.
++ */
++export function combineReports(reports: AnyReport[]): CombinedAnalytics {
++  const buckets = new Map<string, { netPL: number; trades: number; markets: Set<MarketKey> }>();
++  const markets = new Set<MarketKey>();
++  let totalTrades = 0;
++
++  for (const report of reports) {
++    markets.add(report.market);
++    const closed = report.metrics.sampleSize ?? 0;
++    const open = report.metrics.openPositions ?? 0;
++    const trades = closed + open;
++    totalTrades += trades;
++
++    const key = report.currency;
++    const bucket = buckets.get(key) ?? { netPL: 0, trades: 0, markets: new Set<MarketKey>() };
++    bucket.netPL += report.metrics.netPL;
++    bucket.trades += trades;
++    bucket.markets.add(report.market);
++    buckets.set(key, bucket);
++  }
++
++  const byCurrency = Array.from(buckets.entries())
++    .sort(([a], [b]) => a.localeCompare(b))
++    .map(([currency, b]) => ({
++      currency,
++      netPL: b.netPL,
++      trades: b.trades,
++      markets: Array.from(b.markets),
++    }));
++
++  return combinedAnalyticsSchema.parse({
++    byCurrency,
++    mixedCurrencies: buckets.size > 1,
++    totalTrades,
++    markets: Array.from(markets),
++  }) as CombinedAnalytics;
++}
+diff --git a/src/lib/analytics/contract.ts b/src/lib/analytics/contract.ts
+new file mode 100644
+index 0000000..5e517f0
+--- /dev/null
++++ b/src/lib/analytics/contract.ts
+@@ -0,0 +1,148 @@
++/**
++ * Phase 2 — Analytics CONTRACT (market-specific providers + unified reporting).
++ *
++ * Design (docs/architecture/ANALYTICS_CONTRACT.md):
++ *   - Each market implements `MarketAnalyticsProvider` with its OWN metric
++ *     family. Binary reports payout statistics; forex reports price/P&L
++ *     statistics. Raw forex pip values are NEVER combined with binary payout
++ *     figures — the union happens only on market-blind money (net P/L) and
++ *     trade counts, and ALWAYS per currency.
++ *   - Currency discipline: every report carries its account currency, and
++ *     `combineReports` groups capital by currency without any implicit
++ *     conversion. No FX-rate conversion exists yet (Phase 1 gap #4); mixing
++ *     currencies silently would be a correctness bug, so the combined report
++ *     flags `mixedCurrencies` instead.
++ *
++ * Pure module — no DB imports.
++ */
++import { z } from "zod";
++import type { MarketKey } from "@/lib/markets/registry";
++
++// ─── Binary metric family (payout statistics) ────────────────────────────────
++
++export interface BinaryAnalyticsMetrics {
++  /** Closed trades the metrics were computed from (OPEN excluded). */
++  sampleSize: number;
++  winRate: number;
++  lossRate: number;
++  tieRate: number;
++  /** Mean payout fraction (0.85 = 85%). */
++  averagePayout: number;
++  breakEvenWinRate: number;
++  /** Account currency. */
++  expectancyPerTrade: number;
++  /** Stake-relative expectancy (R-style, binary convention). */
++  expectancyInR: number;
++  profitFactor: number | null;
++  netPL: number;
++  totalStaked: number;
++  longestWinStreak: number;
++  longestLossStreak: number;
++  maxDrawdown: number;
++  maxDrawdownPercent: number;
++}
++
++// ─── Forex metric family (price/P&L statistics) ──────────────────────────────
++
++export interface ForexAnalyticsMetrics {
++  /** Closed forex positions used for realized-P/L metrics. */
++  sampleSize: number;
++  /** Still-open positions (reported, excluded from realized metrics). */
++  openPositions: number;
++  netPL: number;
++  totalLots: number;
++  /** Mean R-multiple over closed positions that have one. */
++  averageR: number | null;
++  averagePips: number | null;
++  totalPips: number | null;
++  expectancyPerTrade: number;
++  profitFactor: number | null;
++  maxDrawdown: number;
++  maxDrawdownPercent: number;
++}
++
++// ─── Report + combined shapes ────────────────────────────────────────────────
++
++export interface AnalyticsReport<TMetrics> {
++  market: MarketKey;
++  /** Account currency ALL monetary metrics are denominated in. */
++  currency: string;
++  /** Accounts whose trades went into this report. */
++  accountIds: string[];
++  metrics: TMetrics;
++}
++
++/** One currency bucket of the combined report — capital is summed ONLY here. */
++export interface CurrencyBucket {
++  currency: string;
++  netPL: number;
++  trades: number;
++  markets: MarketKey[];
++}
++
++export interface CombinedAnalytics {
++  /** Per-currency buckets; NEVER summed across currencies. */
++  byCurrency: CurrencyBucket[];
++  /** True when more than one currency is present — nothing was converted. */
++  mixedCurrencies: boolean;
++  totalTrades: number;
++  markets: MarketKey[];
++}
++
++// ─── Provider interface ──────────────────────────────────────────────────────
++
++export interface MarketAnalyticsProvider<TInput, TMetrics> {
++  readonly market: MarketKey;
++  compute(input: TInput[], currency: string, accountIds?: string[]): AnalyticsReport<TMetrics>;
++}
++
++// ─── Zod validation of metric payloads ───────────────────────────────────────
++
++const finite = z.number().refine((v) => Number.isFinite(v), "Must be a finite number");
++const finiteOrNull = finite.nullable();
++
++export const binaryMetricsSchema = z.object({
++  sampleSize: z.number().int().nonnegative(),
++  winRate: finite,
++  lossRate: finite,
++  tieRate: finite,
++  averagePayout: finite,
++  breakEvenWinRate: finite,
++  expectancyPerTrade: finite,
++  expectancyInR: finite,
++  profitFactor: finiteOrNull,
++  netPL: finite,
++  totalStaked: finite,
++  longestWinStreak: z.number().int().nonnegative(),
++  longestLossStreak: z.number().int().nonnegative(),
++  maxDrawdown: finite,
++  maxDrawdownPercent: finite,
++});
++
++export const forexMetricsSchema = z.object({
++  sampleSize: z.number().int().nonnegative(),
++  openPositions: z.number().int().nonnegative(),
++  netPL: finite,
++  totalLots: finite,
++  averageR: finiteOrNull,
++  averagePips: finiteOrNull,
++  totalPips: finiteOrNull,
++  expectancyPerTrade: finite,
++  profitFactor: finiteOrNull,
++  maxDrawdown: finite,
++  maxDrawdownPercent: finite,
++});
++
++export const combinedAnalyticsSchema = z.object({
++  byCurrency: z.array(
++    z.object({
++      currency: z.string().length(3),
++      netPL: finite,
++      trades: z.number().int().nonnegative(),
++      markets: z.array(z.enum(["BINARY_OPTIONS", "FOREX"])),
++    }),
++  ),
++  mixedCurrencies: z.boolean(),
++  totalTrades: z.number().int().nonnegative(),
++  markets: z.array(z.enum(["BINARY_OPTIONS", "FOREX"])),
++});
+diff --git a/src/lib/analytics/forex-provider.ts b/src/lib/analytics/forex-provider.ts
+new file mode 100644
+index 0000000..dcd71a9
+--- /dev/null
++++ b/src/lib/analytics/forex-provider.ts
+@@ -0,0 +1,85 @@
++/**
++ * Phase 2 — Forex analytics provider.
++ *
++ * Computes ONLY from what the journal records (realized P/L on the Trade
++ * spine + recorded forex details). No pip-value conversion, no margin math —
++ * the forex calculation engine is Phase 3 (per the Phase 2 spec). Fields that
++ * need that engine (averageR over R-multiples, pips) are derived from the
++ * RECORDED values and become null when the journal has none.
++ */
++import { drawdownStats, equityCurve } from "@/lib/calc/equity";
++import { normalizeTrades } from "@/lib/calc/normalize";
++import type { TradeLike } from "@/lib/calc/types";
++import type { UnifiedTrade } from "@/server/lib/trade-core";
++import {
++  forexMetricsSchema,
++  type AnalyticsReport,
++  type ForexAnalyticsMetrics,
++  type MarketAnalyticsProvider,
++} from "./contract";
++
++export class ForexAnalyticsProvider implements MarketAnalyticsProvider<
++  UnifiedTrade,
++  ForexAnalyticsMetrics
++> {
++  readonly market = "FOREX" as const;
++
++  compute(
++    trades: UnifiedTrade[],
++    currency: string,
++    accountIds: string[] = [],
++  ): AnalyticsReport<ForexAnalyticsMetrics> {
++    const forexTrades = trades.filter((t) => t.market === "FOREX" && t.forex !== null);
++    const closed = forexTrades.filter((t) => t.result !== "OPEN");
++    const openPositions = forexTrades.length - closed.length;
++
++    // Realized P/L lives on the spine — reuse the market-blind calc engine.
++    const tradeLikes: TradeLike[] = closed.map((t) => ({
++      profitLoss: t.profitLoss,
++      result: t.result,
++      openedAt: t.openedAt,
++      asset: t.asset,
++      strategy: t.strategyId,
++    }));
++    const normalized = normalizeTrades(tradeLikes);
++    const equity = equityCurve(normalized, 0);
++    const dd = drawdownStats(equity);
++
++    const netPL = normalized.reduce((acc, t) => acc + t.profitLoss, 0);
++    const grossProfit = normalized.reduce((a, t) => a + Math.max(0, t.profitLoss), 0);
++    const grossLoss = normalized.reduce((a, t) => a + Math.max(0, -t.profitLoss), 0);
++
++    const rValues = closed
++      .map((t) => t.forex?.rMultiple)
++      .filter((r): r is number => typeof r === "number" && Number.isFinite(r));
++    const pipValues = closed
++      .map((t) => t.forex?.pipsMoved)
++      .filter((p): p is number => typeof p === "number" && Number.isFinite(p));
++    const totalLots = forexTrades.reduce((acc, t) => acc + Number(t.forex?.volumeLots ?? 0), 0);
++
++    const metrics: ForexAnalyticsMetrics = {
++      sampleSize: closed.length,
++      openPositions,
++      netPL,
++      totalLots,
++      averageR: rValues.length > 0 ? rValues.reduce((a, r) => a + r, 0) / rValues.length : null,
++      averagePips:
++        pipValues.length > 0 ? pipValues.reduce((a, p) => a + p, 0) / pipValues.length : null,
++      totalPips: pipValues.length > 0 ? pipValues.reduce((a, p) => a + p, 0) : null,
++      expectancyPerTrade: closed.length > 0 ? netPL / closed.length : 0,
++      profitFactor: grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? null : null,
++      maxDrawdown: dd.maxDrawdown,
++      maxDrawdownPercent: dd.maxDrawdownPercent,
++    };
++
++    return {
++      market: this.market,
++      currency,
++      accountIds,
++      metrics: forexMetricsSchema.parse(metrics) as ForexAnalyticsMetrics,
++    };
++  }
++}
++
++/** Singleton instance for service wiring. */
++export const forexAnalyticsProvider = new ForexAnalyticsProvider();
+diff --git a/src/lib/markets/registry.ts b/src/lib/markets/registry.ts
+new file mode 100644
+index 0000000..292d1db
+--- /dev/null
++++ b/src/lib/markets/registry.ts
+@@ -0,0 +1,159 @@
++/**
++ * Phase 2 — Market Registry: the single source of truth for which markets
++ * exist and what each market can do.
++ *
++ * Rules this module enforces (docs/architecture/MARKET_REGISTRY.md):
++ *   - Market identity is centralized here. Feature code branches on
++ *     capabilities from the registry, never on scattered string comparisons.
++ *   - Runtime validation goes through `marketKeySchema` (Zod, the project's
++ *     existing validation framework).
++ *   - Adding a market = adding one entry below + its capabilities. No other
++ *     registry edits. Cryptocurrency / stocks / futures are explicitly out of
++ *     scope for this phase (see PROJECT_RULES.md + Phase 2 spec).
++ *
++ * The `MarketKey` union is structurally identical to the Prisma `Market` enum
++ * (schema.prisma), but this module deliberately does NOT import `@prisma/client`
++ * — it stays framework-free and unit-testable in isolation, like everything
++ * else in `src/lib/`.
++ */
++import { z } from "zod";
++
++/** Every market the platform recognizes, Phase 2 scope. */
++export const MARKET_KEYS = ["BINARY_OPTIONS", "FOREX"] as const;
++
++export type MarketKey = (typeof MARKET_KEYS)[number];
++
++/** Zod validation — reuse everywhere forms/actions accept a market field. */
++export const marketKeySchema = z.enum(["BINARY_OPTIONS", "FOREX"]);
++
++/** What a market can and cannot do. Capability flags drive branching; they
++ *  replace per-feature hardcoding ("if market === 'FOREX'" is a smell). */
++export interface MarketCapabilities {
++  /** Account carries a live equity figure (floating P/L included). */
++  supportsEquity: boolean;
++  /** Open positions have unrealized P/L. */
++  supportsFloatingPL: boolean;
++  /** Positions consume margin; leverage applies. */
++  supportsMarginAndLeverage: boolean;
++  /** A position can be closed partially, keeping remainder open. */
++  supportsPartialClose: boolean;
++  /** How exposure is sized: binary stakes vs forex lots. */
++  positionSizingMode: "STAKE" | "LOTS";
++  /** Trades have a time-to-live (binary expiry). Forex positions do not. */
++  hasExpiry: boolean;
++  /** How realized P/L is produced: payout multiple vs price delta. */
++  pnlBasis: "PAYOUT" | "PRICE_DELTA";
++  /** Analytics metric family the market reports (see analytics contract). */
++  analyticsFamily: "PAYOUT_STATS" | "PRICE_PNL_STATS";
++}
++
++export interface MarketDefinition {
++  key: MarketKey;
++  /** Stable machine label (logs, analytics, UI copy). */
++  label: string;
++  /** Human-readable description. */
++  description: string;
++  capabilities: MarketCapabilities;
++}
++
++// ─── Registry entries ────────────────────────────────────────────────────────
++
++const BINARY_OPTIONS: MarketDefinition = {
++  key: "BINARY_OPTIONS",
++  label: "Binary Options",
++  description:
++    "Fixed-payout contracts: stake in, WIN pays stake×payout, LOSS takes the stake, TIE refunds. Time-boxed by expiryMinutes.",
++  capabilities: {
++    supportsEquity: false,
++    supportsFloatingPL: false,
++    supportsMarginAndLeverage: false,
++    supportsPartialClose: false,
++    positionSizingMode: "STAKE",
++    hasExpiry: true,
++    pnlBasis: "PAYOUT",
++    analyticsFamily: "PAYOUT_STATS",
++  },
++};
++
++const FOREX: MarketDefinition = {
++  key: "FOREX",
++  label: "Forex",
++  description:
++    "Currency pairs traded in lots with entry/exit prices, stop loss / take profit, commission and swap. Margin + leverage apply; positions float until closed.",
++  capabilities: {
++    supportsEquity: true,
++    supportsFloatingPL: true,
++    supportsMarginAndLeverage: true,
++    // Phase 3+ scope decision (Phase 1 architecture blueprint §4): child-trade
++    // linkage for partial closes. The data model leaves room; the feature is
++    // not built yet — the flag states the market's capability, not the app's.
++    supportsPartialClose: true,
++    positionSizingMode: "LOTS",
++    hasExpiry: false,
++    pnlBasis: "PRICE_DELTA",
++    analyticsFamily: "PRICE_PNL_STATS",
++  },
++};
++
++/** The registry. Iterating MARKET_KEYS keeps entries exhaustive. */
++export const MARKET_REGISTRY: Readonly<Record<MarketKey, MarketDefinition>> = {
++  BINARY_OPTIONS: BINARY_OPTIONS,
++  FOREX: FOREX,
++};
++
++/** Compile-time exhaustiveness guard: every key must have a definition. */
++const _exhaustive: Record<MarketKey, MarketDefinition> = {
++  BINARY_OPTIONS: MARKET_REGISTRY.BINARY_OPTIONS,
++  FOREX: MARKET_REGISTRY.FOREX,
++};
++void _exhaustive;
++
++// ─── Helpers ─────────────────────────────────────────────────────────────────
++
++/** Narrow an unknown value to a MarketKey (runtime check, no throw). */
++export function isMarketKey(value: unknown): value is MarketKey {
++  return typeof value === "string" && (MARKET_KEYS as readonly string[]).includes(value);
++}
++
++/** Get a definition — throws on unknown keys so bad data fails loudly. */
++export function getMarketDefinition(key: MarketKey): MarketDefinition {
++  return MARKET_REGISTRY[key];
++}
++
++/** Markets that expose a given capability — used by feature code instead of
++ *  per-market conditionals. */
++export function marketsWithCapability<K extends keyof MarketCapabilities>(
++  capability: K,
++  expected: MarketCapabilities[K],
++): MarketKey[] {
++  return MARKET_KEYS.filter((key) => MARKET_REGISTRY[key].capabilities[capability] === expected);
++}
++
++/**
++ * Resolve the effective market of a trading account.
++ *
++ * `TradingAccount.market` is nullable by design (Phase 2 migration is
++ * additive): null means "legacy / unrestricted account" — every account that
++ * existed before Phase 2 is a binary journal account, so the resolved market
++ * is BINARY_OPTIONS. New accounts can pin FOREX or BINARY_OPTIONS explicitly.
++ */
++export function resolveAccountMarket(account: { market: MarketKey | null }): MarketKey {
++  return account.market ?? "BINARY_OPTIONS";
++}
++
++/**
++ * Whether an account accepts a trade proposal for the given market.
++ *
++ * Account market semantics are strict: null (legacy) resolves to
++ * BINARY_OPTIONS, so pre-Phase-2 accounts behave exactly as before — they
++ * journal binary trades only. A FOREX-pinned account accepts forex trades
++ * only, and a BINARY_OPTIONS-pinned account accepts binary trades only.
++ * Mixing markets on one account is a Phase 3+ product decision, not an
++ * accident this function permits.
++ */
++export function accountAcceptsMarket(
++  account: { market: MarketKey | null },
++  proposal: MarketKey,
++): boolean {
++  return resolveAccountMarket(account) === proposal;
++}
+diff --git a/src/lib/validation.ts b/src/lib/validation.ts
+index bd761a1..6647d19 100644
+--- a/src/lib/validation.ts
++++ b/src/lib/validation.ts
+@@ -6,6 +6,7 @@
+  * special char. Same rules applied everywhere a password is created or changed.
+  */
+ import { z } from "zod";
++import { marketKeySchema } from "@/lib/markets/registry";
+ 
+ const passwordShape = z
+   .string()
+@@ -148,6 +149,10 @@ export const createTradingAccountSchema = z.object({
+     .number()
+     .min(0, "Starting balance cannot be negative")
+     .max(10_000_000, "Starting balance is too large"),
++  // Phase 2 (multi-market): optional dedicated market. Absent/undefined keeps
++  // the account unrestricted (null in DB) — every legacy account behaves
++  // exactly as before. "FOREX" pins the account to forex journaling.
++  market: marketKeySchema.optional(),
+ });
+ 
+ export const updateTradingAccountSchema = createTradingAccountSchema.partial({
+@@ -252,6 +257,120 @@ export const bulkDeleteTradesSchema = z.object({
+     .max(500, "Max 500 at a time"),
+ });
+ 
++// ─── Phase 2: Multi-market — forex trade validation ─────────────────────
++//
++// The forex calculation engine (pip value, position sizing, close P/L) is
++// Phase 3 scope. Phase 2 validates and stores OPEN forex positions with their
++// market-specific details; see docs/architecture/UNIFIED_TRADE_MODEL.md.
++// Direction prices follow market convention: a LONG's stop loss sits below
++// entry and take profit above; a SHORT mirrors that.
++
++export const forexDirectionSchema = z.enum(["LONG", "SHORT"]);
++
++const finiteNumber = (message: string) =>
++  z.number({ message }).refine((v) => Number.isFinite(v), message);
++
++export const createForexTradeSchema = z
++  .object({
++    tradingAccountId: z.string().min(1),
++    asset: z.string().min(1, "Symbol is required").max(50, "Symbol is too long"),
++    direction: forexDirectionSchema,
++    volumeLots: finiteNumber("Volume must be a number")
++      .refine((v) => v >= 0.01, "Volume must be at least 0.01 lots (one micro lot)")
++      .refine((v) => v <= 1000, "Volume is too large (max 1000 lots)"),
++    entryPrice: finiteNumber("Entry price must be a number").refine(
++      (v) => v > 0 && v < 1_000_000_000,
++      "Entry price must be a positive price",
++    ),
++    stopLoss: finiteNumber("Stop loss must be a number")
++      .refine((v) => v > 0 && v < 1_000_000_000, "Stop loss must be a positive price")
++      .optional()
++      .nullable(),
++    takeProfit: finiteNumber("Take profit must be a number")
++      .refine((v) => v > 0 && v < 1_000_000_000, "Take profit must be a positive price")
++      .optional()
++      .nullable(),
++    // Signed money values in ACCOUNT currency. Swap is frequently negative.
++    commission: finiteNumber("Commission must be a number")
++      .refine((v) => v >= 0 && v < 1_000_000, "Commission cannot be negative")
++      .optional()
++      .nullable(),
++    swap: finiteNumber("Swap must be a number")
++      .refine((v) => Math.abs(v) < 1_000_000, "Swap is out of range")
++      .optional()
++      .nullable(),
++    riskAmount: finiteNumber("Risk amount must be a number")
++      .refine((v) => v >= 0 && v < 10_000_000, "Risk amount is out of range")
++      .optional()
++      .nullable(),
++    instrumentId: z.string().min(1).optional().nullable(),
++    strategyId: z.string().optional().nullable(),
++    timeframe: z.string().max(20).optional().nullable(),
++    emotion: tradeEmotionSchema.optional().nullable(),
++    followedPlan: z.boolean().default(true),
++    setupNotes: z.string().max(2000, "Notes too long").optional().nullable(),
++    screenshotUrl: z.string().max(10_000_000).optional().nullable(),
++    tags: z.array(z.string().max(50)).max(20, "Max 20 tags").default([]),
++    entryReason: z.string().max(500, "Reason is too long").optional().nullable(),
++  })
++  .superRefine((data, ctx) => {
++    const entry = data.entryPrice;
++    const checks = [
++      { field: "stopLoss" as const, value: data.stopLoss },
++      { field: "takeProfit" as const, value: data.takeProfit },
++    ];
++    for (const { field, value } of checks) {
++      if (value === undefined || value === null) continue;
++      if (value === entry) {
++        ctx.addIssue({
++          code: "custom",
++          path: [field],
++          message: `${field === "stopLoss" ? "Stop loss" : "Take profit"} cannot equal the entry price.`,
++        });
++        continue;
++      }
++      if (data.direction === "LONG" && field === "stopLoss" && value >= entry) {
++        ctx.addIssue({
++          code: "custom",
++          path: [field],
++          message: "Stop loss must be below the entry price for a LONG position.",
++        });
++      }
++      if (data.direction === "LONG" && field === "takeProfit" && value <= entry) {
++        ctx.addIssue({
++          code: "custom",
++          path: [field],
++          message: "Take profit must be above the entry price for a LONG position.",
++        });
++      }
++      if (data.direction === "SHORT" && field === "stopLoss" && value <= entry) {
++        ctx.addIssue({
++          code: "custom",
++          path: [field],
++          message: "Stop loss must be above the entry price for a SHORT position.",
++        });
++      }
++      if (data.direction === "SHORT" && field === "takeProfit" && value >= entry) {
++        ctx.addIssue({
++          code: "custom",
++          path: [field],
++          message: "Take profit must be below the entry price for a SHORT position.",
++        });
++      }
++    }
++  });
++
++/** Binary trade validation regression guard — the Phase 5 contract must not
++ *  drift when multi-market schemas land next to it. */
++export const binaryTradeContractSchema = createTradeSchema.pick({
++  tradingAccountId: true,
++  asset: true,
++  direction: true,
++  stake: true,
++  payoutPercent: true,
++  expiryMinutes: true,
++});
++
+ // ─── Phase 7: Risk Rules + Lockouts ──────────────────────────────────────
+ 
+ export const upsertRiskProfileSchema = z.object({
+diff --git a/src/server/actions/accounts.ts b/src/server/actions/accounts.ts
+index df3a022..f3bd05a 100644
+--- a/src/server/actions/accounts.ts
++++ b/src/server/actions/accounts.ts
+@@ -114,6 +114,8 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
+     currency: String(formData.get("currency") ?? "").toUpperCase(),
+     type: formData.get("type"),
+     startingBalance: Number(formData.get("startingBalance") ?? 0),
++    // Phase 2 (multi-market): absent → unrestricted/legacy (null in DB).
++    market: formData.get("market") || undefined,
+   });
+   if (!parsed.success) {
+     const fieldErrors: Record<string, string> = {};
+@@ -142,6 +144,7 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
+         type: parsed.data.type,
+         startingBalance: starting,
+         currentBalance: starting,
++        market: parsed.data.market ?? null,
+       },
+     });
+     // Recompute (no-op at this point: no transactions, no trades, will equal `starting`).
+@@ -160,6 +163,7 @@ export async function createTradingAccountAction(formData: FormData): Promise<Ac
+           currency: a.currency,
+           type: a.type,
+           startingBalance: starting.toString(),
++          market: a.market,
+         },
+       },
+     });
+@@ -204,6 +208,10 @@ export async function updateTradingAccountAction(formData: FormData): Promise<Ac
+     startingBalance: formData.get("startingBalance")
+       ? Number(formData.get("startingBalance"))
+       : undefined,
++    // Phase 2 (multi-market): absent → unchanged (undefined). Setting a
++    // market key pins the account's dedicated market (update-only, cannot
++    // be cleared back to unrestricted from here).
++    market: formData.get("market") || undefined,
+   });
+   if (!parsed.success) {
+     const fieldErrors: Record<string, string> = {};
+@@ -219,6 +227,7 @@ export async function updateTradingAccountAction(formData: FormData): Promise<Ac
+   if (parsed.data.broker !== undefined) updates.broker = parsed.data.broker;
+   if (parsed.data.currency !== undefined) updates.currency = parsed.data.currency;
+   if (parsed.data.type !== undefined) updates.type = parsed.data.type;
++  if (parsed.data.market !== undefined) updates.market = parsed.data.market;
+   let startingChanged = false;
+   if (parsed.data.startingBalance !== undefined) {
+     updates.startingBalance = new Decimal(parsed.data.startingBalance).toDecimalPlaces(2);
+diff --git a/src/server/actions/forex-trades.ts b/src/server/actions/forex-trades.ts
+new file mode 100644
+index 0000000..408216b
+--- /dev/null
++++ b/src/server/actions/forex-trades.ts
+@@ -0,0 +1,233 @@
++"use server";
++
++/**
++ * Phase 2 — Multi-market: forex trade creation (OPEN positions only).
++ *
++ * The forex calculation engine (pip value, position sizing, realized P/L,
++ * close/partial-close flows) is Phase 3 scope per the Phase 2 spec. This
++ * action journals an OPEN forex position with its market-specific details in
++ * `ForexTradeDetail`, following the exact conventions of the binary path:
++ *
++ *   requireUser → Zod parse → ownership check → risk evaluation →
++ *   atomic $transaction (trade + detail + balance recompute + audit log).
++ *
++ * Neutral-placeholder contract on the Trade spine (see
++ * docs/architecture/UNIFIED_TRADE_MODEL.md): direction mirrors the forex
++ * side (LONG→CALL / SHORT→PUT) because Trade.direction is NOT NULL and
++ * legacy binary rows must stay untouched; payoutPercent/expiryMinutes are 0;
++ * stake snapshots the planned risk amount (or 0).
++ *
++ * NO binary behavior is modified here — createTradeAction keeps calling
++ * evaluateRisk() exactly as before.
++ */
++import { revalidatePath } from "next/cache";
++import Decimal from "decimal.js";
++
++import { db } from "@/lib/db";
++import { requireUser } from "@/server/lib/require-user";
++import { createForexTradeSchema } from "@/lib/validation";
++import { accountAcceptsMarket, resolveAccountMarket, type MarketKey } from "@/lib/markets/registry";
++import { evaluateTradeRisk } from "@/server/lib/risk/engine";
++import { recomputeAccountBalanceInTx } from "@/server/actions/accounts";
++
++export type ForexTradeActionResult = {
++  ok: boolean;
++  message: string;
++  fieldErrors?: Record<string, string>;
++  tradeId?: string;
++  newBalance?: string;
++  /** Structured risk decision summary (V2 contract) when a risk rule fired. */
++  riskDecision?: {
++    severity: "OK" | "WARN" | "BLOCK";
++    reasonCodes: string[];
++    recommendedAction: string;
++  };
++};
++
++/** Mirror the forex direction onto the spine's TradeDirection enum. */
++function mirrorDirection(direction: "LONG" | "SHORT"): "CALL" | "PUT" {
++  return direction === "LONG" ? "CALL" : "PUT";
++}
++
++export async function createForexTradeAction(formData: FormData): Promise<ForexTradeActionResult> {
++  const { userId } = await requireUser();
++
++  const parsed = createForexTradeSchema.safeParse({
++    tradingAccountId: formData.get("tradingAccountId"),
++    asset: formData.get("asset"),
++    direction: formData.get("direction"),
++    volumeLots: Number(formData.get("volumeLots") ?? 0),
++    entryPrice: Number(formData.get("entryPrice") ?? 0),
++    stopLoss: formData.get("stopLoss") ? Number(formData.get("stopLoss")) : null,
++    takeProfit: formData.get("takeProfit") ? Number(formData.get("takeProfit")) : null,
++    commission: formData.get("commission") ? Number(formData.get("commission")) : null,
++    swap: formData.get("swap") ? Number(formData.get("swap")) : null,
++    riskAmount: formData.get("riskAmount") ? Number(formData.get("riskAmount")) : null,
++    instrumentId: formData.get("instrumentId") || null,
++    strategyId: formData.get("strategyId") || null,
++    timeframe: formData.get("timeframe") || null,
++    emotion: formData.get("emotion") || null,
++    followedPlan: formData.get("followedPlan") === "true",
++    setupNotes: formData.get("setupNotes") || null,
++    screenshotUrl: formData.get("screenshotUrl") || null,
++    tags: formData.getAll("tags").filter((t) => String(t).length > 0),
++    entryReason: formData.get("entryReason") ? String(formData.get("entryReason")) : undefined,
++  });
++  if (!parsed.success) {
++    const fieldErrors: Record<string, string> = {};
++    for (const issue of parsed.error.issues) {
++      const key = issue.path[0]?.toString();
++      if (key && !fieldErrors[key]) fieldErrors[key] = issue.message;
++    }
++    return { ok: false, message: "Please fix the highlighted fields.", fieldErrors };
++  }
++  const data = parsed.data;
++
++  // Ownership check on the trading account — never trust the form (rule #3).
++  const account = await db.tradingAccount.findFirst({
++    where: { id: data.tradingAccountId, userId, isArchived: false },
++    select: { id: true, market: true, currency: true },
++  });
++  if (!account) {
++    return { ok: false, message: "Account not found or archived." };
++  }
++
++  // Market compatibility — registry-backed. Legacy (null-market) accounts
++  // resolve to BINARY_OPTIONS and reject forex trades.
++  const proposalMarket: MarketKey = "FOREX";
++  if (!accountAcceptsMarket(account, proposalMarket)) {
++    return {
++      ok: false,
++      message: `This account is dedicated to ${resolveAccountMarket(account)} trading. Create a FOREX market account first.`,
++      riskDecision: {
++        severity: "BLOCK",
++        reasonCodes: ["MARKET_NOT_ALLOWED"],
++        recommendedAction: "REVIEW_ACCOUNT",
++      },
++    };
++  }
++
++  // Optional instrument link — must exist, never trusted blindly.
++  let instrumentId: string | null = null;
++  if (data.instrumentId) {
++    const instrument = await db.instrument.findUnique({
++      where: { id: data.instrumentId },
++      select: { id: true },
++    });
++    instrumentId = instrument?.id ?? null;
++  }
++
++  // Unified risk evaluation — the shared rule-set runs exactly as for binary.
++  const risk = await evaluateTradeRisk({
++    userId,
++    tradingAccountId: data.tradingAccountId,
++    market: proposalMarket,
++    riskAmount: data.riskAmount ?? undefined,
++  });
++  if (!risk.ok) {
++    return { ok: false, message: "Risk evaluation failed." };
++  }
++  const decision = risk.decision;
++  const riskSummary = {
++    severity: decision.severity,
++    reasonCodes: decision.reasonCodes,
++    recommendedAction: decision.recommendedAction,
++  };
++  if (!decision.allowed) {
++    return {
++      ok: false,
++      message:
++        `Trade blocked by risk rule: ${decision.violatedRules.map((r) => r.message).join(" ")}`.trim(),
++      riskDecision: riskSummary,
++    };
++  }
++
++  // Neutral placeholders on the spine + full specifics on the detail row.
++  const riskAmountDecimal =
++    data.riskAmount != null ? new Decimal(data.riskAmount).toDecimalPlaces(2) : null;
++  const openedAt = new Date();
++  const mergedNotes =
++    [
++      data.setupNotes?.trim() || null,
++      data.entryReason?.trim() ? `Reason for entry: ${data.entryReason.trim()}` : null,
++    ]
++      .filter(Boolean)
++      .join("\n\n") || null;
++
++  const result = await db.$transaction(async (tx) => {
++    const trade = await tx.trade.create({
++      data: {
++        userId,
++        tradingAccountId: data.tradingAccountId,
++        strategyId: data.strategyId || null,
++        market: "FOREX",
++        asset: data.asset,
++        direction: mirrorDirection(data.direction), // mirrored placeholder
++        stake: riskAmountDecimal ?? new Decimal(0), // risk-amount snapshot
++        payoutPercent: new Decimal(0), // neutral: no binary payout semantics
++        expiryMinutes: 0, // neutral: forex positions have no expiry
++        openedAt,
++        result: "OPEN",
++        profitLoss: new Decimal(0),
++        timeframe: data.timeframe || null,
++        setupNotes: mergedNotes,
++        emotion: data.emotion || null,
++        followedPlan: data.followedPlan,
++        screenshotUrl: data.screenshotUrl || null,
++        tags: data.tags,
++      },
++    });
++
++    await tx.forexTradeDetail.create({
++      data: {
++        tradeId: trade.id,
++        direction: data.direction,
++        volumeLots: new Decimal(data.volumeLots).toDecimalPlaces(2),
++        entryPrice: new Decimal(data.entryPrice),
++        stopLoss: data.stopLoss != null ? new Decimal(data.stopLoss) : null,
++        takeProfit: data.takeProfit != null ? new Decimal(data.takeProfit) : null,
++        commission: new Decimal(data.commission ?? 0).toDecimalPlaces(2),
++        swap: new Decimal(data.swap ?? 0).toDecimalPlaces(2),
++        riskAmount: riskAmountDecimal,
++        instrumentId,
++      },
++    });
++
++    const { newBalance } = await recomputeAccountBalanceInTx(tx, data.tradingAccountId);
++
++    await tx.auditLog.create({
++      data: {
++        userId,
++        action: "FOREX_TRADE_OPENED",
++        entity: "Trade",
++        entityId: trade.id,
++        meta: {
++          account: data.tradingAccountId,
++          asset: data.asset,
++          market: "FOREX",
++          direction: data.direction,
++          volumeLots: data.volumeLots,
++          entryPrice: data.entryPrice,
++          stopLoss: data.stopLoss ?? null,
++          takeProfit: data.takeProfit ?? null,
++          riskSeverity: decision.severity,
++          riskReasonCodes: decision.reasonCodes,
++        },
++      },
++    });
++
++    return { tradeId: trade.id, newBalance };
++  });
++
++  revalidatePath("/app/trades");
++  revalidatePath(`/app/accounts/${data.tradingAccountId}`);
++  revalidatePath("/app/dashboard");
++
++  return {
++    ok: true,
++    message: `Forex position logged: ${data.volumeLots} lots ${data.asset} ${data.direction} @ ${data.entryPrice}.`,
++    tradeId: result.tradeId,
++    newBalance: result.newBalance.toString(),
++    riskDecision: decision.severity === "WARN" ? riskSummary : undefined,
++  };
++}
+diff --git a/src/server/lib/risk/contract.ts b/src/server/lib/risk/contract.ts
+new file mode 100644
+index 0000000..23301c3
+--- /dev/null
++++ b/src/server/lib/risk/contract.ts
+@@ -0,0 +1,187 @@
++/**
++ * Phase 2 — Unified Risk Engine CONTRACT.
++ *
++ * Design (docs/architecture/RISK_ENGINE_CONTRACT.md, extending the Phase 1
++ * blueprint §6-7):
++ *   - ONE structured decision shape for both markets.
++ *   - The Phase 7 `evaluateRisk()` implementation stays the single source of
++ *     rule evaluation for the shared rule-set. The V2 engine WRAPS it — it
++ *     never reimplements, skips, or weakens those rules ("do not silently
++ *     bypass existing risk checks").
++ *   - Machine-readable `reasonCodes` are derived from the legacy human-readable
++ *     reasons via a stable mapping table, so the legacy text stays the source
++ *     of truth for wording and the codes stay the source of truth for logic.
++ *
++ * This module is pure (no DB) so the contract and mapping are unit-testable
++ * without a database.
++ */
++import { z } from "zod";
++import type { RiskCheckResult, RiskSeverity } from "@/server/lib/risk-check";
++
++/** Severity re-exported with the same semantics as the legacy engine. */
++export type TradeRiskSeverity = RiskSeverity;
++
++/**
++ * Stable machine codes. Derived from the legacy reason texts (see
++ * `reasonCodeForReason`); adding a rule means adding a code + mapping entry.
++ */
++export const RISK_REASON_CODES = [
++  "ACCOUNT_NOT_FOUND",
++  "ACTIVE_LOCKOUT",
++  "DAILY_LOSS_LIMIT",
++  "DAILY_LOSS_AMOUNT_LIMIT",
++  "WEEKLY_LOSS_LIMIT",
++  "DAILY_PROFIT_TARGET_REACHED",
++  "MAX_CONSECUTIVE_LOSSES",
++  "MAX_TRADES_PER_DAY",
++  "MAX_OPEN_TRADES",
++  "RISK_PER_TRADE_EXCEEDED",
++  "MARKET_NOT_ALLOWED",
++  "UNCLASSIFIED_RULE",
++] as const;
++
++export type RiskReasonCode = (typeof RISK_REASON_CODES)[number];
++
++/** What the trader should do next. */
++export const RECOMMENDED_ACTIONS = [
++  "PROCEED",
++  "REDUCE_SIZE",
++  "STOP_TRADING_TODAY",
++  "CLOSE_POSITIONS",
++  "WAIT_OVERRIDE_EXPIRY",
++  "REVIEW_ACCOUNT",
++] as const;
++
++export type RecommendedAction = (typeof RECOMMENDED_ACTIONS)[number];
++
++/** A rule that fired (BLOCK or WARN). */
++export interface RiskRuleViolation {
++  code: RiskReasonCode;
++  severity: Exclude<TradeRiskSeverity, "OK">;
++  /** The legacy human-readable reason (unchanged wording). */
++  message: string;
++}
++
++/** Non-blocking advisory attached to the decision. */
++export interface RiskWarning {
++  code: RiskReasonCode;
++  message: string;
++}
++
++/** What budget the trader still has, market-aware. Money values are
++ *  Decimal-precise strings in the ACCOUNT currency; null = not computable. */
++export interface RemainingRiskBudget {
++  /** Account currency the money fields are denominated in. */
++  currency: string | null;
++  dailyLossRemaining: string | null;
++  tradesRemaining: number | null;
++  openSlotsRemaining: number | null;
++  lossStreakRemaining: number | null;
++  /** Per-trade exposure cap from the risk profile (limit, not remaining). */
++  riskPerTradeLimit: string | null;
++}
++
++/** The standardized evaluation result (Phase 2 spec §5). */
++export interface TradeRiskDecision {
++  allowed: boolean;
++  severity: TradeRiskSeverity;
++  reasonCodes: RiskReasonCode[];
++  warnings: RiskWarning[];
++  violatedRules: RiskRuleViolation[];
++  recommendedAction: RecommendedAction;
++  remainingRiskBudget: RemainingRiskBudget;
++  /** ISO timestamp of the evaluation. */
++  evaluatedAt: string;
++  /** Legacy context passthrough (Risk Meter etc.) — unchanged shape. */
++  context?: RiskCheckResult["context"];
++}
++
++// ─── Zod validation of the response (spec: "validated responses") ────────────
++
++export const riskReasonCodeSchema = z.enum(RISK_REASON_CODES);
++export const recommendedActionSchema = z.enum(RECOMMENDED_ACTIONS);
++
++export const tradeRiskDecisionSchema = z.object({
++  allowed: z.boolean(),
++  severity: z.enum(["OK", "WARN", "BLOCK"]),
++  reasonCodes: z.array(riskReasonCodeSchema),
++  warnings: z.array(z.object({ code: riskReasonCodeSchema, message: z.string() })),
++  violatedRules: z.array(
++    z.object({
++      code: riskReasonCodeSchema,
++      severity: z.enum(["WARN", "BLOCK"]),
++      message: z.string(),
++    }),
++  ),
++  recommendedAction: recommendedActionSchema,
++  remainingRiskBudget: z.object({
++    currency: z.string().nullable(),
++    dailyLossRemaining: z.string().nullable(),
++    tradesRemaining: z.number().int().nonnegative().nullable(),
++    openSlotsRemaining: z.number().int().nonnegative().nullable(),
++    lossStreakRemaining: z.number().int().nonnegative().nullable(),
++    riskPerTradeLimit: z.string().nullable(),
++  }),
++  evaluatedAt: z.string(),
++  context: z
++    .object({
++      dailyPL: z.string(),
++      weeklyPL: z.string(),
++      tradesToday: z.number(),
++      openTrades: z.number(),
++      currentLossStreak: z.number(),
++      balance: z.string(),
++      riskPerTradeLimit: z.string(),
++    })
++    .optional(),
++});
++
++// ─── Reason text → machine code mapping ──────────────────────────────────────
++
++const REASON_CODE_RULES: readonly { prefix: string; code: RiskReasonCode }[] = [
++  { prefix: "Active lockout:", code: "ACTIVE_LOCKOUT" },
++  { prefix: "Daily loss amount limit reached", code: "DAILY_LOSS_AMOUNT_LIMIT" },
++  { prefix: "Daily loss limit reached", code: "DAILY_LOSS_LIMIT" },
++  { prefix: "Weekly loss limit reached", code: "WEEKLY_LOSS_LIMIT" },
++  { prefix: "Daily profit target reached", code: "DAILY_PROFIT_TARGET_REACHED" },
++  { prefix: "Max consecutive losses reached", code: "MAX_CONSECUTIVE_LOSSES" },
++  { prefix: "Max trades per day reached", code: "MAX_TRADES_PER_DAY" },
++  { prefix: "Too many open trades:", code: "MAX_OPEN_TRADES" },
++  { prefix: "Stake ", code: "RISK_PER_TRADE_EXCEEDED" },
++  { prefix: "Account not found.", code: "ACCOUNT_NOT_FOUND" },
++];
++
++/** Map a legacy reason string to its stable code (UNCLASSIFIED_RULE fallback). */
++export function reasonCodeForReason(reason: string): RiskReasonCode {
++  for (const rule of REASON_CODE_RULES) {
++    if (reason.startsWith(rule.prefix)) return rule.code;
++  }
++  return "UNCLASSIFIED_RULE";
++}
++
++/** Recommended action per code — first BLOCK violation wins (legacy rule
++ *  order is the priority order, and reasons arrive in that order). */
++const ACTION_BY_CODE: Record<RiskReasonCode, RecommendedAction> = {
++  ACCOUNT_NOT_FOUND: "REVIEW_ACCOUNT",
++  ACTIVE_LOCKOUT: "WAIT_OVERRIDE_EXPIRY",
++  DAILY_LOSS_LIMIT: "STOP_TRADING_TODAY",
++  DAILY_LOSS_AMOUNT_LIMIT: "STOP_TRADING_TODAY",
++  WEEKLY_LOSS_LIMIT: "STOP_TRADING_TODAY",
++  DAILY_PROFIT_TARGET_REACHED: "STOP_TRADING_TODAY",
++  MAX_CONSECUTIVE_LOSSES: "STOP_TRADING_TODAY",
++  MAX_TRADES_PER_DAY: "STOP_TRADING_TODAY",
++  MAX_OPEN_TRADES: "CLOSE_POSITIONS",
++  RISK_PER_TRADE_EXCEEDED: "REDUCE_SIZE",
++  MARKET_NOT_ALLOWED: "REVIEW_ACCOUNT",
++  UNCLASSIFIED_RULE: "REVIEW_ACCOUNT",
++};
++
++export function recommendedActionForCodes(codes: RiskReasonCode[]): RecommendedAction {
++  if (codes.length === 0) return "PROCEED";
++  for (const code of codes) {
++    if (code === "RISK_PER_TRADE_EXCEEDED") continue; // WARN-only rule
++    return ACTION_BY_CODE[code];
++  }
++  // Only WARN codes present.
++  return "REDUCE_SIZE";
++}
+diff --git a/src/server/lib/risk/engine.ts b/src/server/lib/risk/engine.ts
+new file mode 100644
+index 0000000..1d1c2f6
+--- /dev/null
++++ b/src/server/lib/risk/engine.ts
+@@ -0,0 +1,269 @@
++/**
++ * Phase 2 — Unified Risk Engine (orchestrator).
++ *
++ * `evaluateTradeRisk()` is THE risk entrypoint for multi-market trade
++ * proposals. Contract: docs/architecture/RISK_ENGINE_CONTRACT.md.
++ *
++ * Non-negotiables honored here:
++ *   - The Phase 7 `evaluateRisk()` runs for EVERY market — the shared rule-set
++ *     (lockout, daily/weekly loss, profit target, streak, trade caps, stake
++ *     limit) can never be skipped by a market path.
++ *   - Market compatibility is an ADDITIONAL block rule (registry-backed), not
++ *     a bypass: a mismatched proposal is blocked outright.
++ *   - Phase 2 ships NO forex-specific quantitative rules (margin, leverage,
++ *     open-risk aggregation) — those are Phase 3; the contract reserves the
++ *     fields for them.
++ *   - Every decision is validated against the contract schema before returning.
++ */
++import Decimal from "decimal.js";
++
++import { db } from "@/lib/db";
++import { resolveAccountMarket, accountAcceptsMarket, type MarketKey } from "@/lib/markets/registry";
++import { evaluateRisk, type RiskCheckInput } from "@/server/lib/risk-check";
++import type { RiskProfile } from "@prisma/client";
++import {
++  reasonCodeForReason,
++  recommendedActionForCodes,
++  tradeRiskDecisionSchema,
++  type RiskReasonCode,
++  type RiskRuleViolation,
++  type RemainingRiskBudget,
++  type TradeRiskDecision,
++  type RiskWarning,
++} from "./contract";
++
++/** A trade proposal as the risk engine sees it. */
++export interface TradeRiskProposal {
++  userId: string;
++  tradingAccountId: string;
++  market: MarketKey;
++  /** Binary: the stake. Forex: the planned risk amount (account currency). */
++  stake?: number | string;
++  /** Binary direction. Forex proposals omit it (LONG/SHORT lives on the detail). */
++  direction?: RiskCheckInput["direction"];
++  /** Forex-only alias for clarity; falls back to `stake` when absent. */
++  riskAmount?: number | string;
++}
++
++export type TradeRiskEvaluationResult =
++  { ok: true; decision: TradeRiskDecision } | { ok: false; error: string };
++
++/**
++ * Evaluate a trade proposal against the unified rule-set.
++ * Returns `ok:false` only when the caller's input is unusable (unknown
++ * market key); risk outcomes are always a valid `TradeRiskDecision`.
++ */
++export async function evaluateTradeRisk(
++  proposal: TradeRiskProposal,
++  opts: { now?: Date } = {},
++): Promise<TradeRiskEvaluationResult> {
++  const evaluatedAt = (opts.now ?? new Date()).toISOString();
++
++  // 1. Ownership-scoped account lookup (never trust the caller's account id).
++  const account = await db.tradingAccount.findFirst({
++    where: { id: proposal.tradingAccountId, userId: proposal.userId },
++    select: { id: true, market: true, currency: true },
++  });
++  if (!account) {
++    return {
++      ok: true,
++      decision: finalizeDecision({
++        allowed: false,
++        severity: "BLOCK",
++        reasonCodes: ["ACCOUNT_NOT_FOUND"],
++        warnings: [],
++        violatedRules: [
++          {
++            code: "ACCOUNT_NOT_FOUND",
++            severity: "BLOCK",
++            message: "Account not found or does not belong to you.",
++          },
++        ],
++        recommendedAction: "REVIEW_ACCOUNT",
++        remainingRiskBudget: emptyBudget(),
++        evaluatedAt,
++      }),
++    };
++  }
++
++  // 2. Market compatibility — registry-backed, ADDITIONAL block (not a bypass).
++  if (!accountAcceptsMarket(account, proposal.market)) {
++    const resolved = resolveAccountMarket(account);
++    return {
++      ok: true,
++      decision: finalizeDecision({
++        allowed: false,
++        severity: "BLOCK",
++        reasonCodes: ["MARKET_NOT_ALLOWED"],
++        warnings: [],
++        violatedRules: [
++          {
++            code: "MARKET_NOT_ALLOWED",
++            severity: "BLOCK",
++            message: `Account "${account.id}" is dedicated to ${resolved}; ${proposal.market} trades are not allowed on it.`,
++          },
++        ],
++        recommendedAction: "REVIEW_ACCOUNT",
++        remainingRiskBudget: emptyBudget(account.currency),
++        evaluatedAt,
++      }),
++    };
++  }
++
++  // 3. Shared rule-set — the legacy engine ALWAYS runs (both markets).
++  const effectiveStake =
++    proposal.market === "FOREX"
++      ? (proposal.riskAmount ?? proposal.stake ?? 0)
++      : (proposal.stake ?? 0);
++  const legacy = await evaluateRisk(
++    {
++      userId: proposal.userId,
++      tradingAccountId: proposal.tradingAccountId,
++      stake: effectiveStake,
++      direction: proposal.market === "FOREX" ? undefined : proposal.direction,
++    },
++    opts,
++  );
++
++  // 4. Profile for the remaining-risk budget (same fallback chain the legacy
++  //    engine uses — re-fetched here; a single indexed query).
++  const profile = await getRiskProfileForBudget(proposal.userId, proposal.tradingAccountId);
++
++  return {
++    ok: true,
++    decision: finalizeDecision(
++      toTradeRiskDecision(legacy, {
++        currency: account.currency,
++        profile,
++        evaluatedAt,
++      }),
++    ),
++  };
++}
++
++// ─── Legacy → V2 mapping (pure) ──────────────────────────────────────────────
++
++type MinimalProfile = Pick<
++  RiskProfile,
++  | "maxDailyLossPercent"
++  | "maxDailyLossAmount"
++  | "maxTradesPerDay"
++  | "maxOpenTrades"
++  | "maxConsecutiveLosses"
++> | null;
++
++/**
++ * Map a legacy RiskCheckResult into the V2 contract. Pure; exported for tests.
++ */
++export function toTradeRiskDecision(
++  legacy: Awaited<ReturnType<typeof evaluateRisk>>,
++  args: { currency: string | null; profile: MinimalProfile; evaluatedAt: string },
++): TradeRiskDecision {
++  const violations: RiskRuleViolation[] = legacy.reasons.map((message) => ({
++    code: reasonCodeForReason(message),
++    severity: legacy.severity === "OK" ? "WARN" : legacy.severity,
++    message,
++  }));
++
++  const reasonCodes = violations.map((v) => v.code);
++  const warnings: RiskWarning[] = violations
++    .filter((v) => v.severity === "WARN")
++    .map((v) => ({ code: v.code, message: v.message }));
++
++  return {
++    allowed: legacy.allowed,
++    severity: legacy.severity,
++    reasonCodes,
++    warnings,
++    violatedRules: violations,
++    recommendedAction: recommendedActionForCodes(reasonCodes),
++    remainingRiskBudget: computeBudget(legacy, args.currency, args.profile),
++    evaluatedAt: args.evaluatedAt,
++    context: legacy.context,
++  };
++}
++
++/** Compute the remaining-risk budget from the legacy context + the profile. */
++function computeBudget(
++  legacy: Awaited<ReturnType<typeof evaluateRisk>>,
++  currency: string | null,
++  profile: MinimalProfile,
++): RemainingRiskBudget {
++  const ctx = legacy.context;
++  if (!ctx) {
++    return {
++      currency,
++      dailyLossRemaining: null,
++      tradesRemaining: null,
++      openSlotsRemaining: null,
++      lossStreakRemaining: null,
++      riskPerTradeLimit: null,
++    };
++  }
++
++  // Daily loss budget: the binding cap is whichever limit (percent-of-balance
++  // or flat amount) leaves the LEAST room. Both null → budget unknown (null).
++  const dailyLossSoFar = Decimal.max(0, new Decimal(ctx.dailyPL).neg());
++  const caps: Decimal[] = [];
++  if (profile?.maxDailyLossPercent) {
++    caps.push(
++      new Decimal(ctx.balance)
++        .mul(new Decimal(profile.maxDailyLossPercent.toString()))
++        .div(100)
++        .minus(dailyLossSoFar),
++    );
++  }
++  if (profile?.maxDailyLossAmount) {
++    caps.push(new Decimal(profile.maxDailyLossAmount.toString()).minus(dailyLossSoFar));
++  }
++  let dailyLossRemaining: string | null = null;
++  if (caps.length > 0) {
++    const binding = caps.reduce((min, c) => (c.lt(min) ? c : min));
++    dailyLossRemaining = Decimal.max(0, binding).toFixed(2);
++  }
++
++  return {
++    currency,
++    dailyLossRemaining,
++    tradesRemaining: profile ? Math.max(0, profile.maxTradesPerDay - ctx.tradesToday) : null,
++    openSlotsRemaining: profile ? Math.max(0, profile.maxOpenTrades - ctx.openTrades) : null,
++    lossStreakRemaining: profile
++      ? Math.max(0, profile.maxConsecutiveLosses - ctx.currentLossStreak)
++      : null,
++    riskPerTradeLimit: ctx.riskPerTradeLimit,
++  };
++}
++
++function emptyBudget(currency?: string): RemainingRiskBudget {
++  return {
++    currency: currency ?? null,
++    dailyLossRemaining: null,
++    tradesRemaining: null,
++    openSlotsRemaining: null,
++    lossStreakRemaining: null,
++    riskPerTradeLimit: null,
++  };
++}
++
++/** Validate the decision against the contract schema (spec requirement). */
++function finalizeDecision(decision: TradeRiskDecision): TradeRiskDecision {
++  return tradeRiskDecisionSchema.parse(decision) as TradeRiskDecision;
++}
++
++/**
++ * Same profile fallback chain as the legacy engine (per-account → global →
++ * defaults are NOT replicated here: when neither exists the legacy context
++ * already reflects the default profile, and the budget degrades to nulls).
++ */
++async function getRiskProfileForBudget(
++  userId: string,
++  tradingAccountId: string,
++): Promise<MinimalProfile> {
++  const perAccount = await db.riskProfile.findFirst({ where: { userId, tradingAccountId } });
++  if (perAccount) return perAccount;
++  const global = await db.riskProfile.findFirst({
++    where: { userId, tradingAccountId: null },
++    orderBy: { createdAt: "desc" },
++  });
++  return global;
++}
+diff --git a/src/server/lib/trade-core.ts b/src/server/lib/trade-core.ts
+new file mode 100644
+index 0000000..165cc2b
+--- /dev/null
++++ b/src/server/lib/trade-core.ts
+@@ -0,0 +1,206 @@
++/**
++ * Phase 2 — Unified Trade Core.
++ *
++ * The `Trade` spine stays exactly as it was for Binary Options (same columns,
++ * same semantics — see PHASE_1_BINARY_AUDIT.md). Forex specifics live in the
++ * 1:1 `ForexTradeDetail` side table. This module is the common abstraction
++ * that reads BOTH shapes into one discriminated union so downstream code can
++ * work with "a trade" without forcing the two markets into one calculation
++ * model.
++ *
++ * Neutral-placeholder contract on FOREX rows (documented in
++ * docs/architecture/UNIFIED_TRADE_MODEL.md):
++ *   - `Trade.direction` mirrors the forex direction (LONG→CALL, SHORT→PUT)
++ *     because the spine column is NOT NULL and legacy binary rows must stay
++ *     untouched. The authoritative forex direction is `ForexTradeDetail.direction`.
++ *   - `Trade.stake` snapshots the planned risk amount (or 0 when unknown).
++ *   - `Trade.payoutPercent` = 0, `Trade.expiryMinutes` = 0 (no binary semantics).
++ *
++ * Authorization: the DB loaders always scope by userId (rule #3) — a caller
++ * can only ever load its own trades.
++ */
++import { db } from "@/lib/db";
++import type { Decimal } from "decimal.js";
++import type { ForexTradeDetail, Market, Trade, TradeDirection } from "@prisma/client";
++import { resolveAccountMarket } from "@/lib/markets/registry";
++
++/** Money-ish values as they come out of Prisma (Decimal) or tests (plain). */
++type MoneyLike = Decimal | number | string;
++
++// ─── Core shape ──────────────────────────────────────────────────────────────
++
++/** Fields every trade has, regardless of market (the shared spine). */
++export interface TradeCore {
++  id: string;
++  userId: string;
++  tradingAccountId: string;
++  market: Market;
++  asset: string;
++  /** OPEN while the position/result is pending; WIN/LOSS/TIE are terminal. */
++  result: "WIN" | "LOSS" | "TIE" | "OPEN";
++  /** Realized P/L in the ACCOUNT currency (0 while open). Market-blind. */
++  profitLoss: MoneyLike;
++  strategyId: string | null;
++  sessionId: string | null;
++  openedAt: Date;
++  closedAt: Date | null;
++  setupNotes: string | null;
++  tags: string[];
++  screenshotUrl: string | null;
++}
++
++/** Binary-native details (from the Trade spine itself). */
++export interface BinaryTradeDetails {
++  direction: TradeDirection;
++  stake: MoneyLike;
++  payoutPercent: MoneyLike;
++  expiryMinutes: number;
++  /** Expiry deadline = openedAt + expiryMinutes (advisory; see B-4 audit). */
++  settlesAt: Date;
++}
++
++/** Forex-specific details (from the ForexTradeDetail side table). */
++export interface ForexTradeDetails {
++  direction: "LONG" | "SHORT";
++  volumeLots: MoneyLike;
++  entryPrice: MoneyLike;
++  exitPrice: MoneyLike | null;
++  stopLoss: MoneyLike | null;
++  takeProfit: MoneyLike | null;
++  pipsMoved: number | null;
++  commission: MoneyLike;
++  swap: MoneyLike;
++  rMultiple: number | null;
++  riskAmount: MoneyLike | null;
++  instrumentId: string | null;
++  closeReason: string | null;
++}
++
++export type UnifiedTrade =
++  | (TradeCore & { market: "BINARY_OPTIONS"; binary: BinaryTradeDetails; forex: null })
++  | (TradeCore & { market: "FOREX"; binary: null; forex: ForexTradeDetails });
++
++// ─── Pure mapper ─────────────────────────────────────────────────────────────
++
++/** Minimal Prisma row shapes the mapper needs (keeps tests dependency-light). */
++export type TradeRow = Trade & { forexDetail?: ForexTradeDetail | null };
++
++/**
++ * Map a Prisma Trade (+ optional forex detail) into the discriminated union.
++ * Throws on impossible states (FOREX without detail; detail on a BINARY row)
++ * so data corruption surfaces immediately instead of silently flowing on.
++ */
++export function toUnifiedTrade(row: TradeRow): UnifiedTrade {
++  const core: TradeCore = {
++    id: row.id,
++    userId: row.userId,
++    tradingAccountId: row.tradingAccountId,
++    market: row.market,
++    asset: row.asset,
++    result: row.result,
++    profitLoss: row.profitLoss,
++    strategyId: row.strategyId,
++    // Trade has no sessionId column — sessions link trades by time window.
++    sessionId: null,
++    openedAt: row.openedAt,
++    closedAt: row.closedAt,
++    setupNotes: row.setupNotes,
++    tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
++    screenshotUrl: row.screenshotUrl,
++  };
++
++  if (row.market === "FOREX") {
++    if (!row.forexDetail) {
++      throw new Error(
++        `Data integrity violation: trade ${row.id} has market=FOREX but no ForexTradeDetail row.`,
++      );
++    }
++    const d = row.forexDetail;
++    return {
++      ...core,
++      market: "FOREX",
++      binary: null,
++      forex: {
++        direction: d.direction,
++        volumeLots: d.volumeLots,
++        entryPrice: d.entryPrice,
++        exitPrice: d.exitPrice,
++        stopLoss: d.stopLoss,
++        takeProfit: d.takeProfit,
++        pipsMoved: d.pipsMoved,
++        commission: d.commission,
++        swap: d.swap,
++        rMultiple: d.rMultiple,
++        riskAmount: d.riskAmount,
++        instrumentId: d.instrumentId,
++        closeReason: d.closeReason,
++      },
++    };
++  }
++
++  if (row.forexDetail) {
++    throw new Error(
++      `Data integrity violation: trade ${row.id} is BINARY_OPTIONS but carries a ForexTradeDetail row.`,
++    );
++  }
++
++  return {
++    ...core,
++    market: "BINARY_OPTIONS",
++    forex: null,
++    binary: {
++      direction: row.direction,
++      stake: row.stake,
++      payoutPercent: row.payoutPercent,
++      expiryMinutes: row.expiryMinutes,
++      settlesAt: new Date(row.openedAt.getTime() + row.expiryMinutes * 60_000),
++    },
++  };
++}
++
++// ─── Authorization-scoped loaders ────────────────────────────────────────────
++
++/**
++ * Load ONE trade as a UnifiedTrade, scoped to the owner. Returns null when
++ * the trade does not exist or belongs to someone else — never leaks another
++ * user's record (the where clause carries both id and userId).
++ */
++export async function getUnifiedTrade(
++  userId: string,
++  tradeId: string,
++): Promise<UnifiedTrade | null> {
++  const row = await db.trade.findFirst({
++    where: { id: tradeId, userId },
++    include: { forexDetail: true },
++  });
++  return row ? toUnifiedTrade(row) : null;
++}
++
++/** Load an account's trades as UnifiedTrades (ownership-scoped). */
++export async function listUnifiedTradesForAccount(
++  userId: string,
++  tradingAccountId: string,
++  options: { take?: number; market?: Market } = {},
++): Promise<UnifiedTrade[]> {
++  const account = await db.tradingAccount.findFirst({
++    where: { id: tradingAccountId, userId },
++    select: { id: true, market: true },
++  });
++  if (!account) return [];
++  const rows = await db.trade.findMany({
++    where: {
++      tradingAccountId,
++      ...(options.market ? { market: options.market } : {}),
++    },
++    orderBy: { openedAt: "desc" },
++    take: options.take ?? 200,
++    include: { forexDetail: true },
++  });
++  return rows.map(toUnifiedTrade);
++}
++
++/** Effective market of an account (registry-backed). Re-exported here so
++ *  server code has one import site for account-market resolution. */
++export function effectiveAccountMarket(account: { market: Market | null }): Market {
++  return resolveAccountMarket(account);
++}
+diff --git a/tests/multi-market/analytics.test.ts b/tests/multi-market/analytics.test.ts
+new file mode 100644
+index 0000000..56ea543
+--- /dev/null
++++ b/tests/multi-market/analytics.test.ts
+@@ -0,0 +1,227 @@
++/**
++ * Phase 2 — Analytics interface tests: market providers + unified combining.
++ * Pure unit tests (fixtures, no DB).
++ */
++import { describe, it, expect } from "vitest";
++import { binaryAnalyticsProvider } from "@/lib/analytics/binary-provider";
++import { forexAnalyticsProvider } from "@/lib/analytics/forex-provider";
++import { combineReports } from "@/lib/analytics/combine";
++import type { CombinedAnalytics } from "@/lib/analytics/contract";
++import type { TradeLike } from "@/lib/calc/types";
++import type { UnifiedTrade } from "@/server/lib/trade-core";
++
++// ─── Fixtures ────────────────────────────────────────────────────────────────
++
++const binaryTrades: TradeLike[] = [
++  { profitLoss: "85", result: "WIN", stake: "100", payoutPercent: "0.85" },
++  { profitLoss: "85", result: "WIN", stake: "100", payoutPercent: "0.85" },
++  { profitLoss: "-100", result: "LOSS", stake: "100", payoutPercent: "0.85" },
++  { profitLoss: "0", result: "TIE", stake: "100", payoutPercent: "0.85" },
++];
++
++function forexTrade(overrides: {
++  id: string;
++  result: "WIN" | "LOSS" | "TIE" | "OPEN";
++  profitLoss: string;
++  direction?: "LONG" | "SHORT";
++  rMultiple?: number | null;
++  pipsMoved?: number | null;
++  volumeLots?: string;
++}): UnifiedTrade {
++  return {
++    id: overrides.id,
++    userId: "u1",
++    tradingAccountId: "acc_fx",
++    market: "FOREX",
++    asset: "EUR/USD",
++    result: overrides.result,
++    profitLoss: overrides.profitLoss,
++    strategyId: null,
++    sessionId: null,
++    openedAt: new Date("2026-01-01T10:00:00Z"),
++    closedAt: overrides.result === "OPEN" ? null : new Date("2026-01-01T11:00:00Z"),
++    setupNotes: null,
++    tags: [],
++    screenshotUrl: null,
++    binary: null,
++    forex: {
++      direction: overrides.direction ?? "LONG",
++      volumeLots: overrides.volumeLots ?? "0.50",
++      entryPrice: "1.085",
++      exitPrice: overrides.result === "OPEN" ? null : "1.09",
++      stopLoss: "1.08",
++      takeProfit: "1.09",
++      pipsMoved: overrides.pipsMoved ?? null,
++      commission: "3.50",
++      swap: "-1.20",
++      rMultiple: overrides.rMultiple ?? null,
++      riskAmount: "50.00",
++      instrumentId: null,
++      closeReason: overrides.result === "OPEN" ? null : "MANUAL",
++    },
++  } as UnifiedTrade;
++}
++
++// ─── Binary provider ─────────────────────────────────────────────────────────
++
++describe("BinaryAnalyticsProvider — payout statistics", () => {
++  const report = binaryAnalyticsProvider.compute(binaryTrades, "USD", ["acc_bin"]);
++
++  it("keeps the market envelope + currency", () => {
++    expect(report.market).toBe("BINARY_OPTIONS");
++    expect(report.currency).toBe("USD");
++    expect(report.accountIds).toEqual(["acc_bin"]);
++  });
++
++  it("computes win/loss/tie rates over closed trades", () => {
++    expect(report.metrics.sampleSize).toBe(4);
++    expect(report.metrics.winRate).toBeCloseTo(0.5, 12);
++    expect(report.metrics.lossRate).toBeCloseTo(0.25, 12);
++    expect(report.metrics.tieRate).toBeCloseTo(0.25, 12);
++  });
++
++  it("computes expectancy + net P/L from the verified calc engine", () => {
++    // expectancy = 0.5×85 + 0.25×(−100) + 0.25×0 = 17.5 per trade
++    expect(report.metrics.expectancyPerTrade).toBeCloseTo(17.5, 10);
++    expect(report.metrics.netPL).toBeCloseTo(70, 10); // 85+85−100
++    expect(report.metrics.totalStaked).toBeCloseTo(400, 10);
++    expect(report.metrics.averagePayout).toBeCloseTo(0.85, 12);
++  });
++
++  it("reports streaks and drawdown", () => {
++    expect(report.metrics.longestWinStreak).toBe(2);
++    expect(report.metrics.longestLossStreak).toBe(1);
++    expect(report.metrics.maxDrawdown).toBeGreaterThanOrEqual(0);
++    expect(report.metrics.maxDrawdownPercent).toBeGreaterThanOrEqual(0);
++  });
++});
++
++// ─── Forex provider ──────────────────────────────────────────────────────────
++
++describe("ForexAnalyticsProvider — price/P&L statistics", () => {
++  const trades = [
++    forexTrade({
++      id: "f1",
++      result: "WIN",
++      profitLoss: "100",
++      rMultiple: 2,
++      pipsMoved: 20,
++      volumeLots: "0.50",
++    }),
++    forexTrade({
++      id: "f2",
++      result: "LOSS",
++      profitLoss: "-50",
++      rMultiple: -1,
++      pipsMoved: -10,
++      volumeLots: "0.30",
++    }),
++    forexTrade({ id: "f3", result: "OPEN", profitLoss: "0", volumeLots: "0.20" }),
++  ];
++  const report = forexAnalyticsProvider.compute(trades, "EUR", ["acc_fx"]);
++
++  it("keeps the market envelope + currency", () => {
++    expect(report.market).toBe("FOREX");
++    expect(report.currency).toBe("EUR");
++  });
++
++  it("excludes OPEN positions from realized metrics but counts them", () => {
++    expect(report.metrics.sampleSize).toBe(2);
++    expect(report.metrics.openPositions).toBe(1);
++    expect(report.metrics.netPL).toBeCloseTo(50, 10); // 100 − 50
++  });
++
++  it("aggregates lots across open + closed", () => {
++    expect(report.metrics.totalLots).toBeCloseTo(1.0, 10);
++  });
++
++  it("averages recorded R-multiples and pips", () => {
++    expect(report.metrics.averageR).toBeCloseTo(0.5, 12); // (2 + −1)/2
++    expect(report.metrics.averagePips).toBeCloseTo(5, 12); // (20 + −10)/2
++    expect(report.metrics.totalPips).toBeCloseTo(10, 12);
++  });
++
++  it("computes expectancy + profit factor", () => {
++    expect(report.metrics.expectancyPerTrade).toBeCloseTo(25, 10);
++    expect(report.metrics.profitFactor).toBeCloseTo(2, 12); // 100 / 50
++    expect(report.metrics.maxDrawdown).toBeGreaterThanOrEqual(0);
++  });
++
++  it("returns null averages when no R/pips recorded (engine not yet run)", () => {
++    const report2 = forexAnalyticsProvider.compute(
++      [forexTrade({ id: "g1", result: "WIN", profitLoss: "10", rMultiple: null, pipsMoved: null })],
++      "USD",
++    );
++    expect(report2.metrics.averageR).toBeNull();
++    expect(report2.metrics.averagePips).toBeNull();
++    expect(report2.metrics.totalPips).toBeNull();
++  });
++
++  it("ignores binary trades passed in by mistake (market-scoped)", () => {
++    const binaryAsUnified = {
++      ...forexTrade({ id: "b1", result: "WIN", profitLoss: "85" }),
++      market: "BINARY_OPTIONS" as const,
++      forex: null,
++    } as unknown as UnifiedTrade;
++    const report3 = forexAnalyticsProvider.compute([binaryAsUnified], "USD");
++    expect(report3.metrics.sampleSize).toBe(0);
++    expect(report3.metrics.netPL).toBe(0);
++  });
++});
++
++// ─── Unified combining ───────────────────────────────────────────────────────
++
++describe("combineReports — currency-isolated aggregation", () => {
++  it("combines same-currency reports into one bucket", () => {
++    const bin = binaryAnalyticsProvider.compute(binaryTrades, "USD", ["acc_bin"]);
++    const fx = forexAnalyticsProvider.compute(
++      [forexTrade({ id: "f1", result: "WIN", profitLoss: "100", rMultiple: 2, pipsMoved: 20 })],
++      "USD",
++      ["acc_fx"],
++    );
++    const combined: CombinedAnalytics = combineReports([bin, fx]);
++    expect(combined.mixedCurrencies).toBe(false);
++    expect(combined.byCurrency).toHaveLength(1);
++    expect(combined.byCurrency[0].currency).toBe("USD");
++    expect(combined.byCurrency[0].netPL).toBeCloseTo(170, 10); // 70 + 100
++    expect(combined.byCurrency[0].trades).toBe(5); // 4 binary + 1 forex
++    expect(combined.byCurrency[0].markets.sort()).toEqual(["BINARY_OPTIONS", "FOREX"]);
++    expect(combined.totalTrades).toBe(5);
++    expect(combined.markets.sort()).toEqual(["BINARY_OPTIONS", "FOREX"]);
++  });
++
++  it("NEVER sums across currencies — two currencies → two buckets + flag", () => {
++    const bin = binaryAnalyticsProvider.compute(binaryTrades, "USD");
++    const fx = forexAnalyticsProvider.compute(
++      [forexTrade({ id: "f1", result: "WIN", profitLoss: "100" })],
++      "EUR",
++    );
++    const combined = combineReports([bin, fx]);
++    expect(combined.mixedCurrencies).toBe(true);
++    expect(combined.byCurrency).toHaveLength(2);
++    const usd = combined.byCurrency.find((b) => b.currency === "USD");
++    const eur = combined.byCurrency.find((b) => b.currency === "EUR");
++    expect(usd?.netPL).toBeCloseTo(70, 10);
++    expect(eur?.netPL).toBeCloseTo(100, 10);
++    // There is no "total P/L" field that could hide an implicit conversion.
++    expect(Object.keys(combined)).not.toContain("netPL");
++    expect(Object.keys(combined)).not.toContain("totalPL");
++  });
++
++  it("payout/pip metrics never leak into the combined shape", () => {
++    const bin = binaryAnalyticsProvider.compute(binaryTrades, "USD");
++    const combined = combineReports([bin]) as unknown as Record<string, unknown>;
++    expect(combined.winRate).toBeUndefined();
++    expect(combined.averagePayout).toBeUndefined();
++    expect(combined.averageR).toBeUndefined();
++    expect(combined.totalPips).toBeUndefined();
++  });
++
++  it("handles an empty report list", () => {
++    const combined = combineReports([]);
++    expect(combined.totalTrades).toBe(0);
++    expect(combined.byCurrency).toEqual([]);
++    expect(combined.mixedCurrencies).toBe(false);
++    expect(combined.markets).toEqual([]);
++  });
++});
+diff --git a/tests/multi-market/forex-trade-action.test.ts b/tests/multi-market/forex-trade-action.test.ts
+new file mode 100644
+index 0000000..46fff38
+--- /dev/null
++++ b/tests/multi-market/forex-trade-action.test.ts
+@@ -0,0 +1,343 @@
++/**
++ * Phase 2 — Multi-market integration tests (DB-backed).
++ *
++ * Covers: forex trade creation through the real server action (with mocked
++ * session), market compatibility gating, cross-user isolation, spine
++ * placeholder contract, balance recompute, audit logging, binary regression
++ * (createTradeAction unaffected), and unified trade loading.
++ *
++ * All DB-dependent suites are skipped when DATABASE_URL is unset so CI
++ * (which has no database) still reports these as skipped, not failed.
++ */
++import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
++
++const holder = vi.hoisted(() => ({ userId: "" }));
++
++vi.mock("next-auth", () => ({
++  getServerSession: vi.fn(async () => ({ user: { id: holder.userId } })),
++}));
++vi.mock("next/navigation", () => ({
++  redirect: (url: string) => {
++    throw new Error(`NEXT_REDIRECT:${url}`);
++  },
++}));
++vi.mock("next/cache", () => ({
++  revalidatePath: () => {},
++  cookies: () => ({ get: () => undefined, set: () => {}, delete: () => {} }),
++}));
++vi.mock("next/headers", () => ({
++  cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }),
++}));
++
++import Decimal from "decimal.js";
++import argon2 from "argon2";
++import { PrismaClient } from "@prisma/client";
++import { createForexTradeAction } from "@/server/actions/forex-trades";
++import { createTradeAction } from "@/server/actions/trades";
++import { getUnifiedTrade, toUnifiedTrade } from "@/server/lib/trade-core";
++import { evaluateTradeRisk } from "@/server/lib/risk/engine";
++import { createTradingAccountAction } from "@/server/actions/accounts";
++import { resolveAccountMarket } from "@/lib/markets/registry";
++
++const needsDb = Boolean(process.env.DATABASE_URL);
++const d = describe.skipIf(!needsDb);
++
++let client: PrismaClient;
++let userA: { id: string };
++let userB: { id: string };
++let forexAccountA: { id: string };
++let legacyAccountA: { id: string };
++
++async function makeUser(email: string) {
++  return client.user.create({
++    data: {
++      email,
++      name: email,
++      passwordHash: await argon2.hash("test-pass"),
++      emailVerified: new Date(),
++      isOnboarded: true,
++      timezone: "UTC",
++      preTradeConfirmSkipDemo: true, // DEMO binary trades skip confirmation in tests
++    },
++  });
++}
++
++d("Multi-market integration — accounts + trades + isolation", () => {
++  beforeAll(async () => {
++    client = new PrismaClient();
++    await client.user.deleteMany({});
++    userA = await makeUser("mm-a@test.local");
++    userB = await makeUser("mm-b@test.local");
++    holder.userId = userA.id;
++  });
++
++  afterAll(async () => {
++    await client.$disconnect();
++  });
++
++  it("creates an account with a dedicated FOREX market via the action", async () => {
++    const form = new FormData();
++    form.set("name", "FX Live");
++    form.set("broker", "IC Markets");
++    form.set("currency", "USD");
++    form.set("type", "DEMO");
++    form.set("startingBalance", "5000");
++    form.set("market", "FOREX");
++    const res = await createTradingAccountAction(form);
++    expect(res.ok).toBe(true);
++    expect(res.accountId).toBeTruthy();
++    const row = await client.tradingAccount.findUniqueOrThrow({
++      where: { id: res.accountId! },
++    });
++    expect(row.market).toBe("FOREX");
++    forexAccountA = { id: row.id };
++  });
++
++  it("creates a legacy account (no market field sent) with market=null", async () => {
++    const form = new FormData();
++    form.set("name", "Binary Legacy");
++    form.set("broker", "Deriv");
++    form.set("currency", "USD");
++    form.set("type", "DEMO");
++    form.set("startingBalance", "1000");
++    const res = await createTradingAccountAction(form);
++    expect(res.ok).toBe(true);
++    const row = await client.tradingAccount.findUniqueOrThrow({
++      where: { id: res.accountId! },
++    });
++    expect(row.market).toBeNull();
++    expect(resolveAccountMarket(row)).toBe("BINARY_OPTIONS");
++    legacyAccountA = { id: row.id };
++  });
++
++  it("rejects an invalid market key at validation", async () => {
++    const form = new FormData();
++    form.set("name", "Bad");
++    form.set("broker", "X");
++    form.set("currency", "USD");
++    form.set("type", "DEMO");
++    form.set("startingBalance", "100");
++    form.set("market", "CRYPTO");
++    const res = await createTradingAccountAction(form);
++    expect(res.ok).toBe(false);
++    expect(res.fieldErrors?.market).toBeTruthy();
++  });
++
++  it("opens a forex position through the action: spine + detail + balance + audit", async () => {
++    const form = new FormData();
++    form.set("tradingAccountId", forexAccountA.id);
++    form.set("asset", "EUR/USD");
++    form.set("direction", "LONG");
++    form.set("volumeLots", "0.5");
++    form.set("entryPrice", "1.08500");
++    form.set("stopLoss", "1.08000");
++    form.set("takeProfit", "1.09000");
++    form.set("commission", "3.5");
++    form.set("swap", "-1.2");
++    form.set("riskAmount", "50");
++    form.set("entryReason", "London open breakout");
++    const res = await createForexTradeAction(form);
++    expect(res.ok).toBe(true);
++    expect(res.tradeId).toBeTruthy();
++
++    const row = await client.trade.findUniqueOrThrow({
++      where: { id: res.tradeId! },
++      include: { forexDetail: true },
++    });
++    // Market + spine placeholder contract
++    expect(row.market).toBe("FOREX");
++    expect(row.direction).toBe("CALL"); // mirrored LONG
++    expect(row.payoutPercent.toString()).toBe("0");
++    expect(row.expiryMinutes).toBe(0);
++    expect(row.stake.toString()).toBe("50"); // risk-amount snapshot
++    expect(row.result).toBe("OPEN");
++    expect(row.profitLoss.toString()).toBe("0");
++    // Detail row carries the forex specifics
++    expect(row.forexDetail).not.toBeNull();
++    expect(row.forexDetail!.direction).toBe("LONG");
++    expect(row.forexDetail!.volumeLots.toString()).toBe("0.5");
++    expect(row.forexDetail!.entryPrice.toString()).toBe("1.085");
++    expect(row.forexDetail!.stopLoss!.toString()).toBe("1.08");
++    expect(row.forexDetail!.takeProfit!.toString()).toBe("1.09");
++    expect(row.forexDetail!.commission.toString()).toBe("3.5");
++    expect(row.forexDetail!.swap.toString()).toBe("-1.2");
++    expect(row.forexDetail!.riskAmount!.toString()).toBe("50");
++
++    // Balance recompute ran (OPEN P/L = 0 → balance unchanged)
++    const account = await client.tradingAccount.findUniqueOrThrow({
++      where: { id: forexAccountA.id },
++    });
++    expect(new Decimal(account.currentBalance.toString()).toNumber()).toBe(5000);
++
++    // Audit row
++    const audit = await client.auditLog.findFirstOrThrow({
++      where: { action: "FOREX_TRADE_OPENED", entityId: row.id },
++    });
++    expect(audit.userId).toBe(userA.id);
++  });
++
++  it("rejects forex trades on legacy (unrestricted) accounts", async () => {
++    const form = new FormData();
++    form.set("tradingAccountId", legacyAccountA.id);
++    form.set("asset", "GBP/USD");
++    form.set("direction", "SHORT");
++    form.set("volumeLots", "0.1");
++    form.set("entryPrice", "1.2650");
++    const res = await createForexTradeAction(form);
++    expect(res.ok).toBe(false);
++    expect(res.riskDecision?.reasonCodes).toContain("MARKET_NOT_ALLOWED");
++  });
++
++  it("rejects price-invalid forex trades (SL above entry for LONG) at validation", async () => {
++    const form = new FormData();
++    form.set("tradingAccountId", forexAccountA.id);
++    form.set("asset", "EUR/USD");
++    form.set("direction", "LONG");
++    form.set("volumeLots", "0.1");
++    form.set("entryPrice", "1.08500");
++    form.set("stopLoss", "1.09000"); // above entry — invalid for LONG
++    const res = await createForexTradeAction(form);
++    expect(res.ok).toBe(false);
++    expect(res.fieldErrors?.stopLoss).toBeTruthy();
++  });
++
++  it("isolates users: user A cannot open a forex trade on user B's account", async () => {
++    holder.userId = userA.id;
++    const bAccount = await client.tradingAccount.create({
++      data: {
++        userId: userB.id,
++        name: "B FX",
++        broker: "X",
++        currency: "USD",
++        type: "DEMO",
++        startingBalance: "100",
++        currentBalance: "100",
++        market: "FOREX",
++      },
++    });
++    const form = new FormData();
++    form.set("tradingAccountId", bAccount.id);
++    form.set("asset", "EUR/USD");
++    form.set("direction", "LONG");
++    form.set("volumeLots", "0.1");
++    form.set("entryPrice", "1.08500");
++    const res = await createForexTradeAction(form);
++    expect(res.ok).toBe(false);
++    expect(res.message).toMatch(/Account not found/i);
++  });
++
++  it("getUnifiedTrade: owner loads the forex trade; another user gets null", async () => {
++    const trade = await client.trade.findFirstOrThrow({
++      where: { userId: userA.id, market: "FOREX" },
++    });
++    holder.userId = userA.id;
++    const own = await getUnifiedTrade(userA.id, trade.id);
++    expect(own).not.toBeNull();
++    expect(own!.market).toBe("FOREX");
++    expect(own!.forex?.direction).toBe("LONG");
++
++    holder.userId = userB.id;
++    const foreign = await getUnifiedTrade(userB.id, trade.id);
++    expect(foreign).toBeNull();
++    holder.userId = userA.id;
++  });
++
++  it("binary regression: createTradeAction still works on legacy accounts and marks BINARY_OPTIONS", async () => {
++    const form = new FormData();
++    form.set("tradingAccountId", legacyAccountA.id);
++    form.set("asset", "EUR/USD (OTC)");
++    form.set("direction", "PUT");
++    form.set("stake", "25");
++    form.set("payoutPercent", "0.85");
++    form.set("expiryMinutes", "5");
++    const res = await createTradeAction(form);
++    expect(res.ok).toBe(true);
++    const row = await client.trade.findUniqueOrThrow({ where: { id: res.tradeId! } });
++    expect(row.market).toBe("BINARY_OPTIONS");
++    expect(row.stake.toString()).toBe("25");
++    expect(row.payoutPercent.toString()).toBe("0.85");
++    expect(row.expiryMinutes).toBe(5);
++    expect(row.direction).toBe("PUT");
++    const detail = await client.forexTradeDetail.findFirst({
++      where: { tradeId: row.id },
++    });
++    expect(detail).toBeNull(); // binary trades never carry forex details
++  });
++
++  it("risk engine V2: shared rules run for forex proposals (budget + contract)", async () => {
++    // Seed a per-account profile so the budget is computable.
++    const profile = await client.riskProfile.upsert({
++      where: { userId_tradingAccountId: { userId: userA.id, tradingAccountId: forexAccountA.id } },
++      create: {
++        userId: userA.id,
++        tradingAccountId: forexAccountA.id,
++        riskPerTradePercent: "2",
++        maxDailyLossPercent: "6",
++        maxTradesPerDay: 8,
++        maxConsecutiveLosses: 3,
++        cooldownMinutes: 15,
++        maxOpenTrades: 3,
++      },
++      update: { maxTradesPerDay: 8, maxOpenTrades: 3 },
++    });
++    expect(profile).toBeTruthy();
++    const decision = await evaluateTradeRisk({
++      userId: userA.id,
++      tradingAccountId: forexAccountA.id,
++      market: "FOREX",
++      riskAmount: 50,
++    });
++    expect(decision.ok).toBe(true);
++    if (!decision.ok) return;
++    expect(decision.decision.allowed).toBe(true);
++    expect(decision.decision.severity).toBe("OK");
++    expect(decision.decision.reasonCodes).toEqual([]);
++    expect(decision.decision.recommendedAction).toBe("PROCEED");
++    expect(decision.decision.remainingRiskBudget.currency).toBe("USD");
++    // Budget is computed from the profile: maxTradesPerDay − trades today.
++    const tradesToday = await client.trade.count({
++      where: {
++        userId: userA.id,
++        tradingAccountId: forexAccountA.id,
++        result: { in: ["WIN", "LOSS", "TIE"] },
++      },
++    });
++    expect(decision.decision.remainingRiskBudget.tradesRemaining).toBe(8 - tradesToday);
++    expect(typeof decision.decision.evaluatedAt).toBe("string");
++  });
++
++  it("risk engine V2: market mismatch blocks without calling legacy rules", async () => {
++    const decision = await evaluateTradeRisk({
++      userId: userA.id,
++      tradingAccountId: legacyAccountA.id,
++      market: "FOREX",
++    });
++    expect(decision.ok).toBe(true);
++    if (!decision.ok) return;
++    expect(decision.decision.allowed).toBe(false);
++    expect(decision.decision.reasonCodes).toEqual(["MARKET_NOT_ALLOWED"]);
++    expect(decision.decision.recommendedAction).toBe("REVIEW_ACCOUNT");
++  });
++
++  it("risk engine V2: account ownership enforced (B's account is invisible to A)", async () => {
++    const bAccount = await client.tradingAccount.findFirstOrThrow({
++      where: { userId: userB.id },
++    });
++    const decision = await evaluateTradeRisk({
++      userId: userA.id,
++      tradingAccountId: bAccount.id,
++      market: "FOREX",
++    });
++    expect(decision.ok).toBe(true);
++    if (!decision.ok) return;
++    expect(decision.decision.allowed).toBe(false);
++    expect(decision.decision.reasonCodes).toEqual(["ACCOUNT_NOT_FOUND"]);
++  });
++
++  it("mapper integrity: a FOREX trade without its detail row throws", async () => {
++    const row = await client.trade.findFirstOrThrow({
++      where: { userId: userA.id, market: "FOREX" },
++    });
++    expect(() => toUnifiedTrade(row)).toThrow(/FOREX but no ForexTradeDetail/);
++  });
++});
+diff --git a/tests/multi-market/market-registry.test.ts b/tests/multi-market/market-registry.test.ts
+new file mode 100644
+index 0000000..5f0ff7c
+--- /dev/null
++++ b/tests/multi-market/market-registry.test.ts
+@@ -0,0 +1,120 @@
++/**
++ * Phase 2 — Market Registry tests.
++ * Pure unit tests: no DB, no Prisma. The registry is the single source of
++ * truth for market identity + capabilities.
++ */
++import { describe, it, expect } from "vitest";
++import {
++  MARKET_KEYS,
++  MARKET_REGISTRY,
++  isMarketKey,
++  getMarketDefinition,
++  marketsWithCapability,
++  resolveAccountMarket,
++  accountAcceptsMarket,
++  marketKeySchema,
++} from "@/lib/markets/registry";
++
++describe("Market Registry — identity", () => {
++  it("exposes exactly the two Phase 2 markets (no crypto/stocks/futures)", () => {
++    expect(MARKET_KEYS).toEqual(["BINARY_OPTIONS", "FOREX"]);
++    expect(Object.keys(MARKET_REGISTRY).sort()).toEqual(["BINARY_OPTIONS", "FOREX"]);
++  });
++
++  it("every registry entry carries label + description + full capabilities", () => {
++    for (const key of MARKET_KEYS) {
++      const def = MARKET_REGISTRY[key];
++      expect(def.key).toBe(key);
++      expect(def.label.length).toBeGreaterThan(0);
++      expect(def.description.length).toBeGreaterThan(0);
++      expect(def.capabilities.positionSizingMode).toMatch(/STAKE|LOTS/);
++      expect(def.capabilities.pnlBasis).toMatch(/PAYOUT|PRICE_DELTA/);
++      expect(typeof def.capabilities.supportsEquity).toBe("boolean");
++      expect(typeof def.capabilities.supportsFloatingPL).toBe("boolean");
++      expect(typeof def.capabilities.supportsMarginAndLeverage).toBe("boolean");
++      expect(typeof def.capabilities.supportsPartialClose).toBe("boolean");
++      expect(typeof def.capabilities.hasExpiry).toBe("boolean");
++    }
++  });
++
++  it("binary capabilities: stake sizing, expiry, payout P/L, no margin/equity", () => {
++    const caps = MARKET_REGISTRY.BINARY_OPTIONS.capabilities;
++    expect(caps.positionSizingMode).toBe("STAKE");
++    expect(caps.hasExpiry).toBe(true);
++    expect(caps.pnlBasis).toBe("PAYOUT");
++    expect(caps.supportsEquity).toBe(false);
++    expect(caps.supportsFloatingPL).toBe(false);
++    expect(caps.supportsMarginAndLeverage).toBe(false);
++    expect(caps.supportsPartialClose).toBe(false);
++  });
++
++  it("forex capabilities: lots sizing, no expiry, price-delta P/L, equity+margin", () => {
++    const caps = MARKET_REGISTRY.FOREX.capabilities;
++    expect(caps.positionSizingMode).toBe("LOTS");
++    expect(caps.hasExpiry).toBe(false);
++    expect(caps.pnlBasis).toBe("PRICE_DELTA");
++    expect(caps.supportsEquity).toBe(true);
++    expect(caps.supportsFloatingPL).toBe(true);
++    expect(caps.supportsMarginAndLeverage).toBe(true);
++    expect(caps.supportsPartialClose).toBe(true);
++  });
++});
++
++describe("Market Registry — runtime validation", () => {
++  it("isMarketKey narrows valid keys", () => {
++    expect(isMarketKey("FOREX")).toBe(true);
++    expect(isMarketKey("BINARY_OPTIONS")).toBe(true);
++  });
++
++  it("isMarketKey rejects anything else", () => {
++    expect(isMarketKey("CRYPTO")).toBe(false);
++    expect(isMarketKey("STOCKS")).toBe(false);
++    expect(isMarketKey("binary_options")).toBe(false); // case-sensitive
++    expect(isMarketKey("")).toBe(false);
++    expect(isMarketKey(null)).toBe(false);
++    expect(isMarketKey(42)).toBe(false);
++  });
++
++  it("zod schema accepts valid keys and rejects unknown markets", () => {
++    expect(marketKeySchema.safeParse("FOREX").success).toBe(true);
++    expect(marketKeySchema.safeParse("BINARY_OPTIONS").success).toBe(true);
++    expect(marketKeySchema.safeParse("CRYPTO").success).toBe(false);
++    expect(marketKeySchema.safeParse(undefined).success).toBe(false);
++  });
++
++  it("getMarketDefinition returns the matching entry", () => {
++    expect(getMarketDefinition("FOREX").key).toBe("FOREX");
++  });
++});
++
++describe("Market Registry — capability queries", () => {
++  it("marketsWithCapability finds lots-sized markets only", () => {
++    expect(marketsWithCapability("positionSizingMode", "LOTS")).toEqual(["FOREX"]);
++    expect(marketsWithCapability("positionSizingMode", "STAKE")).toEqual(["BINARY_OPTIONS"]);
++    expect(marketsWithCapability("hasExpiry", true)).toEqual(["BINARY_OPTIONS"]);
++    expect(marketsWithCapability("supportsMarginAndLeverage", true)).toEqual(["FOREX"]);
++  });
++});
++
++describe("Market Registry — account market resolution", () => {
++  it("null (legacy/unrestricted) resolves to BINARY_OPTIONS", () => {
++    expect(resolveAccountMarket({ market: null })).toBe("BINARY_OPTIONS");
++  });
++
++  it("explicit market resolves to itself", () => {
++    expect(resolveAccountMarket({ market: "FOREX" })).toBe("FOREX");
++    expect(resolveAccountMarket({ market: "BINARY_OPTIONS" })).toBe("BINARY_OPTIONS");
++  });
++
++  it("legacy accounts accept binary trades and reject forex", () => {
++    expect(accountAcceptsMarket({ market: null }, "BINARY_OPTIONS")).toBe(true);
++    expect(accountAcceptsMarket({ market: null }, "FOREX")).toBe(false);
++  });
++
++  it("dedicated markets are strict both ways", () => {
++    expect(accountAcceptsMarket({ market: "FOREX" }, "FOREX")).toBe(true);
++    expect(accountAcceptsMarket({ market: "FOREX" }, "BINARY_OPTIONS")).toBe(false);
++    expect(accountAcceptsMarket({ market: "BINARY_OPTIONS" }, "BINARY_OPTIONS")).toBe(true);
++    expect(accountAcceptsMarket({ market: "BINARY_OPTIONS" }, "FOREX")).toBe(false);
++  });
++});
+diff --git a/tests/multi-market/migration.test.ts b/tests/multi-market/migration.test.ts
+new file mode 100644
+index 0000000..ce63aa2
+--- /dev/null
++++ b/tests/multi-market/migration.test.ts
+@@ -0,0 +1,107 @@
++/**
++ * Phase 2 — Migration verification tests (pure SQL assertions, no DB).
++ *
++ * These tests pin the additive-only contract of the Phase 2 migration:
++ *   - new enums/columns/tables exist,
++ *   - legacy columns are never dropped, renamed or retyped,
++ *   - every legacy Trade row is protected by the DEFAULT 'BINARY_OPTIONS',
++ *   - the migration lock matches the schema provider.
++ *
++ * The live apply + data-preservation verification runs against a real
++ * Postgres in the Phase 2 verification step (see
++ * docs/architecture/PHASE_2_IMPLEMENTATION_REPORT.md §6); CI can run these
++ * assertions without any database.
++ */
++import { describe, it, expect } from "vitest";
++import { readFileSync, existsSync } from "node:fs";
++import path from "node:path";
++
++const repoRoot = path.resolve(__dirname, "../..");
++const migrationDir = path.join(
++  repoRoot,
++  "prisma/migrations/20261124120000_phase2_multi_market_core",
++);
++const migrationPath = path.join(migrationDir, "migration.sql");
++
++describe("Phase 2 migration file", () => {
++  const exists = existsSync(migrationPath);
++  const sql = exists ? readFileSync(migrationPath, "utf8") : "";
++
++  it("exists on disk", () => {
++    expect(exists).toBe(true);
++  });
++
++  it.skipIf(!exists)("creates the Market enum with both Phase 2 markets", () => {
++    expect(sql).toContain('CREATE TYPE "Market" AS ENUM');
++    expect(sql).toContain("'BINARY_OPTIONS'");
++    expect(sql).toContain("'FOREX'");
++  });
++
++  it.skipIf(!exists)("creates the ForexDirection enum", () => {
++    expect(sql).toContain('CREATE TYPE "ForexDirection" AS ENUM');
++    expect(sql).toContain("'LONG'");
++    expect(sql).toContain("'SHORT'");
++  });
++
++  it.skipIf(!exists)(
++    "adds Trade.market with a backfilling default — every legacy row becomes BINARY_OPTIONS",
++    () => {
++      expect(sql).toMatch(
++        /ALTER TABLE "Trade"\s+ADD COLUMN\s+"market" "Market" NOT NULL DEFAULT 'BINARY_OPTIONS'/,
++      );
++    },
++  );
++
++  it.skipIf(!exists)("creates the ForexTradeDetail side table with correct precision", () => {
++    expect(sql).toContain('CREATE TABLE "ForexTradeDetail"');
++    expect(sql).toContain('"volumeLots" DECIMAL(12,2)');
++    expect(sql).toContain('"entryPrice" DECIMAL(18,8)');
++    expect(sql).toContain('"commission" DECIMAL(18,2)');
++  });
++
++  it.skipIf(!exists)(
++    "forex detail FK cascades on trade delete; instrument link is SET NULL",
++    () => {
++      expect(sql).toMatch(/FOREIGN KEY \("tradeId"\) REFERENCES "Trade"\("id"\) ON DELETE CASCADE/);
++      expect(sql).toMatch(
++        /FOREIGN KEY \("instrumentId"\) REFERENCES "Instrument"\("id"\) ON DELETE SET NULL/,
++      );
++    },
++  );
++
++  it.skipIf(!exists)("adds the market analytics index on Trade", () => {
++    expect(sql).toContain('CREATE INDEX "Trade_market_openedAt_idx"');
++  });
++
++  it.skipIf(!exists)("is strictly ADDITIVE — nothing destructive anywhere", () => {
++    const destructive = [
++      /DROP\s+TABLE/i,
++      /DROP\s+COLUMN/i,
++      /DROP\s+TYPE/i,
++      /DROP\s+INDEX/i,
++      /RENAME\s+TO/i,
++      /ALTER\s+COLUMN\s+\S+\s+TYPE/i,
++      /DROP\s+NOT\s+NULL/i,
++      /SET\s+DATA\s+TYPE/i,
++      /TRUNCATE/i,
++      /DELETE\s+FROM/i,
++      /UPDATE\s+"/,
++    ];
++    for (const pattern of destructive) {
++      expect(sql).not.toMatch(pattern);
++    }
++  });
++
++  it.skipIf(!exists)("never touches legacy columns beyond adding new ones", () => {
++    // Only ADD COLUMN statements may appear for ALTER TABLE.
++    const alterStatements = sql.split("\n").filter((l) => l.includes("ALTER TABLE"));
++    for (const line of alterStatements) {
++      expect(line).toMatch(/ADD COLUMN|ADD CONSTRAINT/);
++    }
++  });
++
++  it("migration lock matches the schema provider (postgresql)", () => {
++    const lock = readFileSync(path.join(repoRoot, "prisma/migrations/migration_lock.toml"), "utf8");
++    expect(lock).toContain('provider = "postgresql"');
++  });
++});
+diff --git a/tests/multi-market/risk-contract.test.ts b/tests/multi-market/risk-contract.test.ts
+new file mode 100644
+index 0000000..a0b590e
+--- /dev/null
++++ b/tests/multi-market/risk-contract.test.ts
+@@ -0,0 +1,350 @@
++/**
++ * Phase 2 — Risk engine contract tests.
++ * Pure part: legacy→V2 mapping + code/action tables + schema validation.
++ * DB part (skipped without DATABASE_URL): the engine wrapping the legacy
++ * evaluateRisk() — proves the V2 layer cannot bypass existing risk checks.
++ */
++import { describe, it, expect, vi, beforeAll } from "vitest";
++import {
++  reasonCodeForReason,
++  recommendedActionForCodes,
++  tradeRiskDecisionSchema,
++  type TradeRiskDecision,
++} from "@/server/lib/risk/contract";
++import { toTradeRiskDecision } from "@/server/lib/risk/engine";
++import type { RiskCheckResult } from "@/server/lib/risk-check";
++import type { RiskProfile } from "@prisma/client";
++
++// ─── Legacy reason texts (verbatim from risk-check.ts) ───────────────────────
++
++const LEGACY_REASONS = {
++  lockout: "Active lockout: DAILY_LOSS (expires 2026-01-02T00:00:00.000Z).",
++  dailyLossPct: "Daily loss limit reached: 60.00 of 60.00 (6.00% of balance).",
++  dailyLossAmt: "Daily loss amount limit reached: 120.00 of 120.00 cap.",
++  weeklyLoss: "Weekly loss limit reached: 120.00 of 240.00 (5.00% of balance).",
++  profitTarget:
++    "Daily profit target reached: 50.00 profit ≥ target 50.00 (5.00% of balance). Stop-when-ahead.",
++  consec: "Max consecutive losses reached: 3 in a row (limit 3). Cooldown 15min applies.",
++  maxTrades: "Max trades per day reached: 10 of 10.",
++  openTrades: "Too many open trades: 3 of 3 max.",
++  stakeWarn: "Stake 50.00 exceeds risk-per-trade limit 20.00 (2.00% of balance).",
++  notFound: "Account not found.",
++};
++
++const profileFixture = {
++  maxDailyLossPercent: "6",
++  maxDailyLossAmount: "120",
++  maxTradesPerDay: 10,
++  maxOpenTrades: 3,
++  maxConsecutiveLosses: 3,
++} as unknown as RiskProfile | null;
++
++const legacyFixture = (overrides: Partial<RiskCheckResult> = {}): RiskCheckResult => ({
++  allowed: false,
++  severity: "BLOCK",
++  reasons: [LEGACY_REASONS.dailyLossPct],
++  context: {
++    dailyPL: "-60.00",
++    weeklyPL: "-120.00",
++    tradesToday: 4,
++    openTrades: 1,
++    currentLossStreak: 1,
++    balance: "1000.00",
++    riskPerTradeLimit: "20.00",
++  },
++  ...overrides,
++});
++
++describe("reasonCodeForReason — stable legacy-text mapping", () => {
++  it("maps every legacy reason text to its machine code", () => {
++    expect(reasonCodeForReason(LEGACY_REASONS.lockout)).toBe("ACTIVE_LOCKOUT");
++    expect(reasonCodeForReason(LEGACY_REASONS.dailyLossPct)).toBe("DAILY_LOSS_LIMIT");
++    expect(reasonCodeForReason(LEGACY_REASONS.dailyLossAmt)).toBe("DAILY_LOSS_AMOUNT_LIMIT");
++    expect(reasonCodeForReason(LEGACY_REASONS.weeklyLoss)).toBe("WEEKLY_LOSS_LIMIT");
++    expect(reasonCodeForReason(LEGACY_REASONS.profitTarget)).toBe("DAILY_PROFIT_TARGET_REACHED");
++    expect(reasonCodeForReason(LEGACY_REASONS.consec)).toBe("MAX_CONSECUTIVE_LOSSES");
++    expect(reasonCodeForReason(LEGACY_REASONS.maxTrades)).toBe("MAX_TRADES_PER_DAY");
++    expect(reasonCodeForReason(LEGACY_REASONS.openTrades)).toBe("MAX_OPEN_TRADES");
++    expect(reasonCodeForReason(LEGACY_REASONS.stakeWarn)).toBe("RISK_PER_TRADE_EXCEEDED");
++    expect(reasonCodeForReason(LEGACY_REASONS.notFound)).toBe("ACCOUNT_NOT_FOUND");
++  });
++
++  it("falls back to UNCLASSIFIED_RULE for unknown texts", () => {
++    expect(reasonCodeForReason("Something unexpected happened.")).toBe("UNCLASSIFIED_RULE");
++  });
++
++  it("DAILY_LOSS_AMOUNT_LIMIT is checked before DAILY_LOSS_LIMIT (prefix order)", () => {
++    // "Daily loss amount limit reached…" also starts with "Daily loss " but
++    // must NOT map to DAILY_LOSS_LIMIT.
++    expect(reasonCodeForReason("Daily loss amount limit reached: x")).not.toBe("DAILY_LOSS_LIMIT");
++  });
++});
++
++describe("recommendedActionForCodes — first BLOCK rule wins", () => {
++  it("no codes → PROCEED", () => {
++    expect(recommendedActionForCodes([])).toBe("PROCEED");
++  });
++
++  it("maps each code to its action", () => {
++    expect(recommendedActionForCodes(["ACTIVE_LOCKOUT"])).toBe("WAIT_OVERRIDE_EXPIRY");
++    expect(recommendedActionForCodes(["DAILY_LOSS_LIMIT"])).toBe("STOP_TRADING_TODAY");
++    expect(recommendedActionForCodes(["WEEKLY_LOSS_LIMIT"])).toBe("STOP_TRADING_TODAY");
++    expect(recommendedActionForCodes(["DAILY_PROFIT_TARGET_REACHED"])).toBe("STOP_TRADING_TODAY");
++    expect(recommendedActionForCodes(["MAX_CONSECUTIVE_LOSSES"])).toBe("STOP_TRADING_TODAY");
++    expect(recommendedActionForCodes(["MAX_TRADES_PER_DAY"])).toBe("STOP_TRADING_TODAY");
++    expect(recommendedActionForCodes(["MAX_OPEN_TRADES"])).toBe("CLOSE_POSITIONS");
++    expect(recommendedActionForCodes(["MARKET_NOT_ALLOWED"])).toBe("REVIEW_ACCOUNT");
++  });
++
++  it("WARN-only code → REDUCE_SIZE", () => {
++    expect(recommendedActionForCodes(["RISK_PER_TRADE_EXCEEDED"])).toBe("REDUCE_SIZE");
++  });
++
++  it("BLOCK beats WARN regardless of array position", () => {
++    expect(recommendedActionForCodes(["RISK_PER_TRADE_EXCEEDED", "MAX_OPEN_TRADES"])).toBe(
++      "CLOSE_POSITIONS",
++    );
++    expect(recommendedActionForCodes(["MAX_OPEN_TRADES", "RISK_PER_TRADE_EXCEEDED"])).toBe(
++      "CLOSE_POSITIONS",
++    );
++  });
++});
++
++describe("toTradeRiskDecision — legacy → V2 mapping", () => {
++  it("BLOCK legacy result maps to a contract-valid BLOCK decision", () => {
++    const decision = toTradeRiskDecision(legacyFixture(), {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(decision.allowed).toBe(false);
++    expect(decision.severity).toBe("BLOCK");
++    expect(decision.reasonCodes).toEqual(["DAILY_LOSS_LIMIT"]);
++    expect(decision.violatedRules[0].message).toBe(LEGACY_REASONS.dailyLossPct);
++    expect(decision.warnings).toEqual([]);
++    expect(decision.recommendedAction).toBe("STOP_TRADING_TODAY");
++    expect(decision.evaluatedAt).toBe("2026-01-01T00:00:00.000Z");
++    // Schema validation runs inside the mapper — explicit re-check:
++    expect(() => tradeRiskDecisionSchema.parse(decision)).not.toThrow();
++  });
++
++  it("WARN legacy result lands in warnings with REDUCE_SIZE", () => {
++    const warn: RiskCheckResult = {
++      allowed: true,
++      severity: "WARN",
++      reasons: [LEGACY_REASONS.stakeWarn],
++      context: {
++        dailyPL: "0",
++        weeklyPL: "0",
++        tradesToday: 1,
++        openTrades: 0,
++        currentLossStreak: 0,
++        balance: "1000.00",
++        riskPerTradeLimit: "20.00",
++      },
++    };
++    const decision = toTradeRiskDecision(warn, {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(decision.allowed).toBe(true);
++    expect(decision.severity).toBe("WARN");
++    expect(decision.reasonCodes).toEqual(["RISK_PER_TRADE_EXCEEDED"]);
++    expect(decision.violatedRules[0].severity).toBe("WARN");
++    expect(decision.warnings).toHaveLength(1);
++    expect(decision.recommendedAction).toBe("REDUCE_SIZE");
++  });
++
++  it("clean legacy result → OK decision with PROCEED", () => {
++    const clean: RiskCheckResult = {
++      allowed: true,
++      severity: "OK",
++      reasons: [],
++      context: {
++        dailyPL: "0",
++        weeklyPL: "0",
++        tradesToday: 0,
++        openTrades: 0,
++        currentLossStreak: 0,
++        balance: "1000.00",
++        riskPerTradeLimit: "20.00",
++      },
++    };
++    const decision = toTradeRiskDecision(clean, {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(decision.reasonCodes).toEqual([]);
++    expect(decision.recommendedAction).toBe("PROCEED");
++  });
++
++  it("computes remaining risk budget from the profile (binding = smaller cap)", () => {
++    // dailyPL -60; pct cap = 1000×6% = 60 → remaining 0; amt cap 120 → remaining 60.
++    // Binding = MIN = 0.
++    const decision = toTradeRiskDecision(legacyFixture(), {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(decision.remainingRiskBudget).toEqual({
++      currency: "USD",
++      dailyLossRemaining: "0.00",
++      tradesRemaining: 6, // 10 − 4
++      openSlotsRemaining: 2, // 3 − 1
++      lossStreakRemaining: 2, // 3 − 1
++      riskPerTradeLimit: "20.00",
++    });
++  });
++
++  it("multiple legacy reasons → multiple codes in rule priority order", () => {
++    const multi = legacyFixture({
++      reasons: [LEGACY_REASONS.lockout, LEGACY_REASONS.dailyLossPct, LEGACY_REASONS.stakeWarn],
++    });
++    const decision = toTradeRiskDecision(multi, {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(decision.reasonCodes).toEqual([
++      "ACTIVE_LOCKOUT",
++      "DAILY_LOSS_LIMIT",
++      "RISK_PER_TRADE_EXCEEDED",
++    ]);
++    // First BLOCK rule (lockout) drives the recommendation.
++    expect(decision.recommendedAction).toBe("WAIT_OVERRIDE_EXPIRY");
++  });
++});
++
++describe("tradeRiskDecisionSchema — validated responses", () => {
++  it("rejects unknown reason codes", () => {
++    const bad = {
++      allowed: false,
++      severity: "BLOCK",
++      reasonCodes: ["NOT_A_REAL_CODE"],
++      warnings: [],
++      violatedRules: [],
++      recommendedAction: "PROCEED",
++      remainingRiskBudget: {
++        currency: null,
++        dailyLossRemaining: null,
++        tradesRemaining: null,
++        openSlotsRemaining: null,
++        lossStreakRemaining: null,
++        riskPerTradeLimit: null,
++      },
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    };
++    expect(tradeRiskDecisionSchema.safeParse(bad).success).toBe(false);
++  });
++
++  it("rejects an unknown recommended action", () => {
++    const base: TradeRiskDecision = toTradeRiskDecision(legacyFixture(), {
++      currency: "USD",
++      profile: profileFixture,
++      evaluatedAt: "2026-01-01T00:00:00.000Z",
++    });
++    expect(tradeRiskDecisionSchema.safeParse({ ...base, recommendedAction: "YOLO" }).success).toBe(
++      false,
++    );
++  });
++});
++
++// ─── DB-backed engine test (skipped without DATABASE_URL, e.g. in CI) ────────
++
++const needsDb = Boolean(process.env.DATABASE_URL);
++
++describe.skipIf(!needsDb)("evaluateTradeRisk — wraps legacy evaluateRisk (DB)", () => {
++  vi.mock("next-auth", () => ({
++    getServerSession: vi.fn(async () => ({ user: { id: holder.userId } })),
++  }));
++  vi.mock("next/navigation", () => ({
++    redirect: (url: string) => {
++      throw new Error(`NEXT_REDIRECT:${url}`);
++    },
++  }));
++
++  const holder: { userId: string } = { userId: "" };
++  let client: import("@prisma/client").PrismaClient;
++  let engine: typeof import("@/server/lib/risk/engine");
++  let legacy: typeof import("@/server/lib/risk-check");
++
++  beforeAll(async () => {
++    const { PrismaClient } = await import("@prisma/client");
++    client = new PrismaClient();
++    engine = await import("@/server/lib/risk/engine");
++    legacy = await import("@/server/lib/risk-check");
++    // Isolate: wipe + seed one user/account/profile.
++    await client.user.deleteMany({});
++    const user = await client.user.create({
++      data: {
++        email: "risk-v2@test.local",
++        name: "risk-v2",
++        passwordHash: "x",
++        emailVerified: new Date(),
++        isOnboarded: true,
++      },
++    });
++    holder.userId = user.id;
++    await client.tradingAccount.create({
++      data: {
++        userId: user.id,
++        name: "BinaryAcc",
++        broker: "Test",
++        currency: "USD",
++        type: "DEMO",
++        startingBalance: "1000",
++        currentBalance: "1000",
++        market: null,
++      },
++    });
++  });
++
++  it("matches the legacy engine exactly: clean state → PROCEED, oversized stake → REDUCE_SIZE", async () => {
++    const account = await client.tradingAccount.findFirstOrThrow({
++      where: { userId: holder.userId },
++    });
++    // Clean: stake 10 ≤ limit (2% of 1000 = 20) → OK/PROCEED.
++    const clean = await engine.evaluateTradeRisk({
++      userId: holder.userId,
++      tradingAccountId: account.id,
++      market: "BINARY_OPTIONS" as const,
++      stake: 10,
++      direction: "CALL" as const,
++    });
++    const v1clean = await legacy.evaluateRisk({
++      userId: holder.userId,
++      tradingAccountId: account.id,
++      stake: 10,
++      direction: "CALL",
++    });
++    if (!clean.ok) throw new Error("engine returned ok:false");
++    expect(clean.decision.allowed).toBe(v1clean.allowed);
++    expect(clean.decision.severity).toBe(v1clean.severity);
++    expect(clean.decision.severity).toBe("OK");
++    expect(clean.decision.recommendedAction).toBe("PROCEED");
++    expect(clean.decision.evaluatedAt).toBeTruthy();
++
++    // Oversized: stake 50 > limit 20 → legacy WARN, V2 maps to REDUCE_SIZE.
++    const warn = await engine.evaluateTradeRisk({
++      userId: holder.userId,
++      tradingAccountId: account.id,
++      market: "BINARY_OPTIONS" as const,
++      stake: 50,
++      direction: "CALL" as const,
++    });
++    const v1warn = await legacy.evaluateRisk({
++      userId: holder.userId,
++      tradingAccountId: account.id,
++      stake: 50,
++      direction: "CALL",
++    });
++    if (!warn.ok) throw new Error("engine returned ok:false");
++    expect(warn.decision.allowed).toBe(v1warn.allowed);
++    expect(warn.decision.allowed).toBe(true);
++    expect(warn.decision.severity).toBe("WARN");
++    expect(warn.decision.reasonCodes).toEqual(["RISK_PER_TRADE_EXCEEDED"]);
++    expect(warn.decision.recommendedAction).toBe("REDUCE_SIZE");
++  });
++});
+diff --git a/tests/multi-market/trade-core.test.ts b/tests/multi-market/trade-core.test.ts
+new file mode 100644
+index 0000000..055b706
+--- /dev/null
++++ b/tests/multi-market/trade-core.test.ts
+@@ -0,0 +1,134 @@
++/**
++ * Phase 2 — Unified Trade Core mapper tests. Pure (plain row fixtures, no DB).
++ */
++import { describe, it, expect } from "vitest";
++import { toUnifiedTrade, type TradeRow } from "@/server/lib/trade-core";
++import type { ForexTradeDetail } from "@prisma/client";
++
++const baseBinaryRow: TradeRow = {
++  id: "t_bin_1",
++  userId: "u1",
++  tradingAccountId: "acc1",
++  strategyId: null,
++  market: "BINARY_OPTIONS",
++  asset: "EUR/USD (OTC)",
++  direction: "CALL",
++  stake: "50.00",
++  payoutPercent: "0.85",
++  expiryMinutes: 5,
++  openedAt: new Date("2026-01-01T10:00:00Z"),
++  closedAt: null,
++  result: "OPEN",
++  profitLoss: "0",
++  balanceAfter: null,
++  timeframe: "M5",
++  setupNotes: null,
++  emotion: null,
++  followedPlan: true,
++  screenshotUrl: null,
++  tags: ["breakout"],
++  marketRating: null,
++  marketScore: null,
++  volatilityPercentile: null,
++  marketSession: null,
++  marketDataMissing: false,
++  ignoredAvoidWarning: false,
++  source: null,
++  externalId: null,
++  importBatchId: null,
++  createdAt: new Date(),
++  updatedAt: new Date(),
++} as unknown as TradeRow;
++
++const forexDetail = {
++  id: "fxd_1",
++  tradeId: "t_fx_1",
++  direction: "LONG",
++  volumeLots: "0.50",
++  entryPrice: "1.08500000",
++  exitPrice: null,
++  stopLoss: "1.08000000",
++  takeProfit: "1.09000000",
++  pipsMoved: null,
++  commission: "3.50",
++  swap: "-1.20",
++  rMultiple: null,
++  riskAmount: "50.00",
++  instrumentId: null,
++  closeReason: null,
++  exitAt: null,
++  createdAt: new Date(),
++  updatedAt: new Date(),
++} as unknown as ForexTradeDetail;
++
++const baseForexRow = {
++  ...baseBinaryRow,
++  id: "t_fx_1",
++  market: "FOREX",
++  direction: "CALL", // mirrored placeholder (LONG→CALL)
++  stake: "50.00",
++  payoutPercent: "0",
++  expiryMinutes: 0,
++  forexDetail: forexDetail,
++} as unknown as TradeRow;
++
++describe("toUnifiedTrade — binary rows", () => {
++  it("discriminates as BINARY_OPTIONS with binary details", () => {
++    const unified = toUnifiedTrade(baseBinaryRow);
++    expect(unified.market).toBe("BINARY_OPTIONS");
++    if (unified.market === "BINARY_OPTIONS") {
++      expect(unified.forex).toBeNull();
++      expect(unified.binary.direction).toBe("CALL");
++      expect(unified.binary.stake).toBe("50.00");
++      expect(unified.binary.payoutPercent).toBe("0.85");
++      expect(unified.binary.expiryMinutes).toBe(5);
++      // settlesAt = openedAt + expiry
++      expect(unified.binary.settlesAt.toISOString()).toBe("2026-01-01T10:05:00.000Z");
++    }
++    expect(unified.tags).toEqual(["breakout"]);
++  });
++});
++
++describe("toUnifiedTrade — forex rows", () => {
++  it("discriminates as FOREX with forex details from the side table", () => {
++    const unified = toUnifiedTrade(baseForexRow);
++    expect(unified.market).toBe("FOREX");
++    if (unified.market === "FOREX") {
++      expect(unified.binary).toBeNull();
++      expect(unified.forex.direction).toBe("LONG");
++      expect(unified.forex.volumeLots).toBe("0.50");
++      expect(unified.forex.entryPrice).toBe("1.08500000");
++      expect(unified.forex.stopLoss).toBe("1.08000000");
++      expect(unified.forex.commission).toBe("3.50");
++      expect(unified.forex.swap).toBe("-1.20");
++      expect(unified.forex.riskAmount).toBe("50.00");
++      expect(unified.forex.exitPrice).toBeNull();
++    }
++  });
++
++  it("throws on a FOREX row missing its detail (data integrity violation)", () => {
++    const broken = { ...baseForexRow, forexDetail: null };
++    expect(() => toUnifiedTrade(broken)).toThrow(/FOREX but no ForexTradeDetail/);
++  });
++
++  it("throws when a BINARY row carries a forex detail (impossible state)", () => {
++    const broken = { ...baseBinaryRow, forexDetail: forexDetail };
++    expect(() => toUnifiedTrade(broken)).toThrow(/BINARY_OPTIONS but carries a ForexTradeDetail/);
++  });
++});
++
++describe("toUnifiedTrade — core passthrough", () => {
++  it("keeps core journal fields market-blind", () => {
++    const unified = toUnifiedTrade({
++      ...baseBinaryRow,
++      result: "WIN",
++      profitLoss: "42.50",
++      closedAt: new Date("2026-01-01T10:04:00Z"),
++    } as unknown as TradeRow);
++    expect(unified.result).toBe("WIN");
++    expect(unified.profitLoss).toBe("42.50");
++    expect(unified.tradingAccountId).toBe("acc1");
++    expect(unified.userId).toBe("u1");
++    expect(unified.closedAt?.toISOString()).toBe("2026-01-01T10:04:00.000Z");
++  });
++});
+diff --git a/tests/multi-market/trade-validation.test.ts b/tests/multi-market/trade-validation.test.ts
+new file mode 100644
+index 0000000..08154d6
+--- /dev/null
++++ b/tests/multi-market/trade-validation.test.ts
+@@ -0,0 +1,178 @@
++/**
++ * Phase 2 — Trade validation tests: forex schema + binary regression guard.
++ * Pure unit tests (no DB).
++ */
++import { describe, it, expect } from "vitest";
++import {
++  createForexTradeSchema,
++  binaryTradeContractSchema,
++  createTradeSchema,
++} from "@/lib/validation";
++
++const validForexBase = {
++  tradingAccountId: "acc_1",
++  asset: "EUR/USD",
++  direction: "LONG" as const,
++  volumeLots: 0.5,
++  entryPrice: 1.085,
++};
++
++describe("createForexTradeSchema — happy paths", () => {
++  it("accepts a LONG with SL below entry and TP above entry", () => {
++    const parsed = createForexTradeSchema.safeParse({
++      ...validForexBase,
++      stopLoss: 1.08,
++      takeProfit: 1.09,
++    });
++    expect(parsed.success).toBe(true);
++    if (parsed.success) {
++      expect(parsed.data.followedPlan).toBe(true); // default applied
++      expect(parsed.data.tags).toEqual([]); // default applied
++    }
++  });
++
++  it("accepts a SHORT with SL above entry and TP below entry", () => {
++    const parsed = createForexTradeSchema.safeParse({
++      ...validForexBase,
++      direction: "SHORT",
++      stopLoss: 1.09,
++      takeProfit: 1.08,
++    });
++    expect(parsed.success).toBe(true);
++  });
++
++  it("accepts SL/TP omitted and optional money fields omitted", () => {
++    const parsed = createForexTradeSchema.safeParse(validForexBase);
++    expect(parsed.success).toBe(true);
++  });
++});
++
++describe("createForexTradeSchema — price sanity (direction-aware)", () => {
++  it("rejects LONG stop loss at/above entry", () => {
++    const at = createForexTradeSchema.safeParse({ ...validForexBase, stopLoss: 1.085 });
++    expect(at.success).toBe(false);
++    const above = createForexTradeSchema.safeParse({ ...validForexBase, stopLoss: 1.09 });
++    expect(above.success).toBe(false);
++  });
++
++  it("rejects LONG take profit at/below entry", () => {
++    const at = createForexTradeSchema.safeParse({ ...validForexBase, takeProfit: 1.085 });
++    expect(at.success).toBe(false);
++    const below = createForexTradeSchema.safeParse({ ...validForexBase, takeProfit: 1.08 });
++    expect(below.success).toBe(false);
++  });
++
++  it("rejects SHORT stop loss at/below entry", () => {
++    const parsed = createForexTradeSchema.safeParse({
++      ...validForexBase,
++      direction: "SHORT",
++      stopLoss: 1.08,
++    });
++    expect(parsed.success).toBe(false);
++  });
++
++  it("rejects SHORT take profit at/above entry", () => {
++    const parsed = createForexTradeSchema.safeParse({
++      ...validForexBase,
++      direction: "SHORT",
++      takeProfit: 1.09,
++    });
++    expect(parsed.success).toBe(false);
++  });
++
++  it("attaches the price error to the offending field", () => {
++    const parsed = createForexTradeSchema.safeParse({ ...validForexBase, stopLoss: 1.09 });
++    expect(parsed.success).toBe(false);
++    if (!parsed.success) {
++      expect(parsed.error.issues.some((i) => i.path[0] === "stopLoss")).toBe(true);
++    }
++  });
++});
++
++describe("createForexTradeSchema — bounds", () => {
++  it("rejects volume below one micro lot and above 1000 lots", () => {
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, volumeLots: 0.001 }).success).toBe(
++      false,
++    );
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, volumeLots: 1001 }).success).toBe(
++      false,
++    );
++  });
++
++  it("rejects non-positive entry prices and non-finite numbers", () => {
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, entryPrice: 0 }).success).toBe(
++      false,
++    );
++    expect(
++      createForexTradeSchema.safeParse({ ...validForexBase, entryPrice: -1.085 }).success,
++    ).toBe(false);
++    expect(
++      createForexTradeSchema.safeParse({ ...validForexBase, entryPrice: Number.NaN }).success,
++    ).toBe(false);
++  });
++
++  it("rejects negative commission", () => {
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, commission: -1 }).success).toBe(
++      false,
++    );
++  });
++
++  it("allows negative swap (common for short positions) but bounded", () => {
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, swap: -3.25 }).success).toBe(true);
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, swap: -1_000_000 }).success).toBe(
++      false,
++    );
++  });
++
++  it("rejects more than 20 tags and >50-char tag strings", () => {
++    expect(
++      createForexTradeSchema.safeParse({ ...validForexBase, tags: Array(21).fill("x") }).success,
++    ).toBe(false);
++    expect(
++      createForexTradeSchema.safeParse({ ...validForexBase, tags: ["x".repeat(51)] }).success,
++    ).toBe(false);
++  });
++
++  it("rejects an unknown direction", () => {
++    expect(createForexTradeSchema.safeParse({ ...validForexBase, direction: "FLAT" }).success).toBe(
++      false,
++    );
++  });
++});
++
++describe("Binary trade contract — regression guard (Phase 5 semantics intact)", () => {
++  const validBinary = {
++    tradingAccountId: "acc_1",
++    asset: "EUR/USD (OTC)",
++    direction: "CALL" as const,
++    stake: 50,
++    payoutPercent: 0.85,
++    expiryMinutes: 5,
++  };
++
++  it("still accepts the classic binary trade shape", () => {
++    expect(binaryTradeContractSchema.safeParse(validBinary).success).toBe(true);
++    expect(createTradeSchema.safeParse(validBinary).success).toBe(true);
++  });
++
++  it("still requires stake, payoutPercent and expiryMinutes", () => {
++    const noStake = { ...validBinary } as Record<string, unknown>;
++    delete noStake.stake;
++    expect(binaryTradeContractSchema.safeParse(noStake).success).toBe(false);
++
++    expect(
++      binaryTradeContractSchema.safeParse({ ...validBinary, payoutPercent: 1.5 }).success,
++    ).toBe(false);
++    expect(binaryTradeContractSchema.safeParse({ ...validBinary, expiryMinutes: 0 }).success).toBe(
++      false,
++    );
++  });
++
++  it("forex-only fields are NOT part of the binary schema (no model mixing)", () => {
++    const parsed = createTradeSchema.safeParse({ ...validBinary, volumeLots: 0.5 });
++    expect(parsed.success).toBe(true); // zod strips unknown keys
++    if (parsed.success) {
++      expect((parsed.data as Record<string, unknown>).volumeLots).toBeUndefined();
++    }
++  });
++});
+-- 
+2.47.3
+
