@@ -1608,3 +1608,48 @@ Shared-infrastructure phase. Binary behavior untouched: `trades.ts`, `risk-check
   PHASE_2_IMPLEMENTATION_REPORT (full 12-item report + acceptance self-assessment).
 - **Status**: Phase 2 COMPLETE (13/13 acceptance criteria — see implementation report §10).
   Phase 3 (forex calculation engine + close flows) NOT started, per instructions.
+
+---
+
+## Phase 3 — Forex Calculation Engine (2026-11-24)
+
+**Status: COMPLETE** (12/12 acceptance criteria — `docs/forex/PHASE_3_IMPLEMENTATION_REPORT.md` §10).
+Binary Options behavior untouched: `src/lib/calc/*`, `src/lib/staking/*`, binary trade actions
+and risk-check are byte-identical to the Phase 2 commit; a structural regression test now
+enforces that neither market's calculation modules import the other.
+
+- **Gate**: Phase 1/2 docs verified present and accurate against the real tree before coding;
+  baseline re-recorded (190 environmental DB-less failures / 1016 passed / 14 skipped).
+- **Pure engines** (`src/lib/forex/`, Decimal.js throughout, Zod at boundaries, rates only via
+  the explicit `FxRateProvider` interface): `instrument-spec` (8 built-ins + broker/DB/MT5
+  overrides, no-invented-precision guard), `fx-rates` (direct/inverse/cross USD→EUR with
+  inverse-aware pivot hops, staleness + estimation disclosure, explicit unavailability — never
+  a silent 1), `pip` (5-digit/3-digit/metals/custom, direction-aware, tick snapping),
+  `pip-value` (standard/mini/micro/arbitrary lots → account currency), `position-sizing`
+  (percentage + fixed-cash modes, floor-only broker-grid normalization, min-lot rejection with
+  disclosed math, budget never exceeded), `sl-tp` (direction-aware validation, R:R, tick-snapped
+  R:R targets, theoretical-reward disclosure), `margin` (flat-rate estimate, leverage/spec-rate
+  resolution, tiered/hedged rules explicitly refused), `pnl` (signed swap MT5 convention,
+  commission/fees, realized vs unrealized declaration, pip≠money warnings).
+- **Service + API**: ownership-scoped calculator service (`src/server/lib/forex-calculators.ts`,
+  account currency = marginCurrency ?? currency), Zod-validated `POST /api/forex/calculate`
+  (403 on foreign account ids), static reference rate table (all rates flagged `estimated`,
+  `STATIC_REFERENCE`, dated 2026-11-24).
+- **UI**: `/app/forex-calculators` — 7 responsive calculators (Pip, Pip Value, Position Size,
+  SL/TP, R:R target, Margin, P&L) with BUY/SELL + instrument + account-currency selection,
+  visible warnings/assumptions/rate notice, decimal-safe formatting, no live prices fabricated;
+  sidebar nav entry added.
+- **Tests**: `tests/forex/` — 10 files, **136 passed / 7 DB-gated skipped**; every expected value
+  independently computed (Python decimal) and hand-checked (0.483092→0.48 lots/99.36 risk;
+  1 085 USD → 1 000.00 EUR; 25 000 JPY → 153.6098 EUR; snap 1.086937→1.08694 @ R:R 1.302).
+  Binary payout math regression fixtures pass exactly; full-suite failure set byte-identical to
+  baseline (diff-verified) — zero regressions.
+- **Validation**: `npx tsc --noEmit` clean · `eslint` 0 errors/0 warnings on all new paths ·
+  `npm run build` exit 0 · full suite 190F/1152P/21S (the 190 are the documented no-DB
+  environmental failures; +136 forex passes).
+- **Docs**: `docs/forex/` — FOREX_INSTRUMENT_SPECIFICATION, PIP_AND_PIP_VALUE_ENGINE,
+  POSITION_SIZING_ENGINE, MARGIN_AND_EXPOSURE_CALCULATIONS, FOREX_PNL_ENGINE,
+  PHASE_3_IMPLEMENTATION_REPORT.
+- **Known limitations**: static reference rates (live feed plugs into FxRateProvider); margin is
+  flat-rate only; forex close flows remain future work (calculators are pre-trade tools).
+  **Phase 4 NOT started** — awaiting instruction.
