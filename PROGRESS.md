@@ -1653,3 +1653,43 @@ enforces that neither market's calculation modules import the other.
 - **Known limitations**: static reference rates (live feed plugs into FxRateProvider); margin is
   flat-rate only; forex close flows remain future work (calculators are pre-trade tools).
   **Phase 4 NOT started** — awaiting instruction.
+
+---
+
+## Phase 4 — Forex Risk Management Engine (2026-11-24)
+
+**Status: COMPLETE** (14/14 acceptance criteria — `docs/risk/PHASE_4_IMPLEMENTATION_REPORT.md` §10).
+Full suite on a real PostgreSQL 16: **1462/1462 passed (74 files, 0 failed, 0 skipped)** —
+every previously environmental DB-less test included. Binary Options behavior verified intact
+(math, ownership, risk contract mappings regression-tested; market dispatch isolation tested
+in both directions).
+
+- **Gate**: Phase 1-3 verified present and green before coding (Phase 3 suite exit 0).
+- **Migrations** (strictly additive, 0 destructive statements): `ForexRiskProfile` (per-account,
+  every threshold nullable = disabled, per-rule WARN/BLOCK overrides, versioned), `ForexRiskEvent`
+  (indexed audit history with per-rule calculation values), `AccountEquitySnapshot` (drawdown
+  series — peaks never reconstructed from trades). Applied + preservation-checked on real PG16.
+- **Pure engines** (`src/lib/forex-risk/`, 10 modules, deterministic, Decimal-safe): trade risk
+  (budget = min(percent, fixed) with loss-streak REDUCTION only; missing SL never zero-risked),
+  open risk (entry-vs-remaining distinction, missing-SL policies, duplicate guard), daily loss
+  (timezone-aware resets via Intl, flow-adjusted baselines, REALIZED_ONLY vs +UNREALIZED
+  methodology), drawdown (daily/weekly/monthly/peak-to-current from snapshots), margin protection
+  (utilization thresholds + post-trade proof, explicit uncertainty when data missing), currency
+  exposure (leg-based net/gross per currency — not pair counting), correlation (Pearson over
+  SUPPLIED series, INSUFFICIENT_DATA/INVALID_SERIES gates — inactive without a provider),
+  discipline (streaks, frequency, cooldown, lockout; quality tracked separately from outcome).
+- **Decision model**: severity INFO..CRITICAL, outcomes ALLOW / ALLOW_WITH_WARNING / BLOCK —
+  warnings never silently become approvals; shared Phase 2 contract extended additively with
+  regression-tested legacy mappings; decisions carry evaluationId/accountId/market/budget/assumptions.
+- **Unified dispatch**: FOREX → forex engine; BINARY → legacy path unchanged (both isolation
+  directions tested).
+- **Forex Risk Center** (`/app/forex-risk`): overview, 8 indicators with textual statuses (never
+  color-only), open-risk table, currency exposure, recent events, full config editor (audited,
+  versioned), verbatim assumptions panel; responsive; sidebar entry added.
+- **Security**: ownership-scoped everywhere (foreign account → ACCOUNT_NOT_FOUND, no events),
+  config changes audited to AuditLog with version stamps, no client-supplied user ids.
+- **Validation**: tsc 0 errors · eslint 0 errors (1 pre-existing warning) · `next build` exit 0 ·
+  `prisma migrate deploy` full chain on real PG16 · docs/risk/ 8 documents.
+- **Known limitations**: entry-priced remaining risk + no unrealized daily P&L until a market-data
+  provider exists (disclosed in every decision); correlation inactive without supplied series;
+  flat-rate margin only. **Phase 5 NOT started** — awaiting instruction.

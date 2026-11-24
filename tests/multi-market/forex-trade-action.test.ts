@@ -281,11 +281,26 @@ d("Multi-market integration — accounts + trades + isolation", () => {
       update: { maxTradesPerDay: 8, maxOpenTrades: 3 },
     });
     expect(profile).toBeTruthy();
+    // Phase 4: the forex account also gets a forex risk profile — the forex
+    // engine (dispatched for FOREX proposals) reads ITS thresholds.
+    await client.forexRiskProfile.upsert({
+      where: { tradingAccountId: forexAccountA.id },
+      // Only the frequency cap is set — the open position left by the
+      // earlier test (0.5 lots, 50-pip stop) must not trip a per-trade cap.
+      create: { userId: userA.id, tradingAccountId: forexAccountA.id, maxTradesPerDay: 8 },
+      update: { maxTradesPerDay: 8, maxRiskPerTradePercent: null, maxFixedCashRisk: null },
+    });
     const decision = await evaluateTradeRisk({
       userId: userA.id,
       tradingAccountId: forexAccountA.id,
       market: "FOREX",
-      riskAmount: 50,
+      forex: {
+        symbol: "EURUSD",
+        direction: "LONG",
+        entryPrice: 1.085,
+        stopLossPrice: 1.08,
+        volumeLots: 0.1,
+      },
     });
     expect(decision.ok).toBe(true);
     if (!decision.ok) return;
@@ -294,14 +309,16 @@ d("Multi-market integration — accounts + trades + isolation", () => {
     expect(decision.decision.reasonCodes).toEqual([]);
     expect(decision.decision.recommendedAction).toBe("PROCEED");
     expect(decision.decision.remainingRiskBudget.currency).toBe("USD");
-    // Budget is computed from the profile: maxTradesPerDay − trades today.
+    // Budget is computed from the forex profile: maxTradesPerDay − trades
+    // OPENED today (frequency limiting counts open positions too — Phase 4).
     const tradesToday = await client.trade.count({
       where: {
         userId: userA.id,
         tradingAccountId: forexAccountA.id,
-        result: { in: ["WIN", "LOSS", "TIE"] },
+        openedAt: { gte: new Date(new Date().toISOString().slice(0, 10)) },
       },
     });
+    expect(tradesToday).toBeGreaterThan(0);
     expect(decision.decision.remainingRiskBudget.tradesRemaining).toBe(8 - tradesToday);
     expect(typeof decision.decision.evaluatedAt).toBe("string");
   });

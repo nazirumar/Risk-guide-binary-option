@@ -154,8 +154,8 @@ const numericInput = z.union([z.number(), z.string()]).transform((v) => Number(v
 export const forexInstrumentSpecInputSchema = z.object({
   symbol: z.string().min(2).max(30),
   displayName: z.string().min(1).max(80).optional(),
-  base: z.string().min(2).max(10),
-  quote: z.string().min(2).max(10),
+  base: z.string().min(2).max(10).optional(),
+  quote: z.string().min(2).max(10).optional(),
   assetClass: z.enum(FOREX_ASSET_CLASSES).optional(),
   pipSize: numericInput.optional(),
   pipetteSize: numericInput.optional(),
@@ -382,8 +382,8 @@ export function resolveInstrumentSpec(input: ForexInstrumentSpecInput): SpecReso
   const specCandidate: ForexInstrumentSpec = {
     symbol: String(merged.symbol).toUpperCase(),
     displayName: String(merged.displayName ?? merged.symbol).toUpperCase(),
-    base: String(merged.base).toUpperCase(),
-    quote: String(merged.quote).toUpperCase(),
+    base: typeof merged.base === "string" && merged.base ? merged.base.toUpperCase() : "",
+    quote: typeof merged.quote === "string" && merged.quote ? merged.quote.toUpperCase() : "",
     assetClass: (merged.assetClass as ForexAssetClass) ?? "MAJOR",
     pipSize,
     pipetteSize,

@@ -123,6 +123,16 @@ export async function createForexTradeAction(formData: FormData): Promise<ForexT
     tradingAccountId: data.tradingAccountId,
     market: proposalMarket,
     riskAmount: data.riskAmount ?? undefined,
+    // Phase 4: full proposal detail — dispatches to the forex risk engine,
+    // which evaluates per-trade/open/daily/drawdown/margin/exposure rules.
+    forex: {
+      symbol: data.asset,
+      direction: data.direction === "SHORT" ? "SHORT" : "LONG",
+      entryPrice: data.entryPrice,
+      stopLossPrice: data.stopLoss ?? null,
+      volumeLots: data.volumeLots,
+      estimatedCostsPerLot: null,
+    },
   });
   if (!risk.ok) {
     return { ok: false, message: "Risk evaluation failed." };

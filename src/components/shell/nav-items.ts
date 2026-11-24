@@ -60,6 +60,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { label: "Stake Calculator", href: "/app/stake-calculator", icon: Calculator },
   { label: "Forex Calculators", href: "/app/forex-calculators", icon: Scale },
+  { label: "Forex Risk Center", href: "/app/forex-risk", icon: ShieldCheck },
   { label: "Analytics", href: "/app/analytics", icon: BarChart3 },
   { label: "Market Edge", href: "/app/analytics/market-edge", icon: Crosshair },
   { label: "Strategies", href: "/app/strategies", icon: PieChart },

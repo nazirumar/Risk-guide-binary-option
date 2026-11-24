@@ -31,6 +31,12 @@ import {
   type TradeRiskDecision,
   type RiskWarning,
 } from "./contract";
+import {
+  evaluateForexTradeRisk,
+  toSharedDecision,
+  type ForexRiskProposalDetail,
+  type ForexRiskDecision,
+} from "./forex-engine";
 
 /** A trade proposal as the risk engine sees it. */
 export interface TradeRiskProposal {
@@ -43,6 +49,14 @@ export interface TradeRiskProposal {
   direction?: RiskCheckInput["direction"];
   /** Forex-only alias for clarity; falls back to `stake` when absent. */
   riskAmount?: number | string;
+  /**
+   * Phase 4: full forex proposal detail. When present (and the account is a
+   * FOREX account), evaluation dispatches to the forex risk engine — the
+   * shared legacy rule-set does NOT run against forex proposals (market
+   * separation, Phase 4 spec §16; the forex engine covers the equivalent
+   * disciplines with forex-appropriate data).
+   */
+  forex?: ForexRiskProposalDetail;
 }
 
 export type TradeRiskEvaluationResult =
@@ -110,22 +124,90 @@ export async function evaluateTradeRisk(
     };
   }
 
-  // 3. Shared rule-set — the legacy engine ALWAYS runs (both markets).
-  const effectiveStake =
-    proposal.market === "FOREX"
-      ? (proposal.riskAmount ?? proposal.stake ?? 0)
-      : (proposal.stake ?? 0);
+  // 3. Market dispatch (Phase 4 spec §16): FOREX proposals go to the forex
+  //    risk engine (its own rule-set over forex data — never binary stake/
+  //    payout rules); BINARY_OPTIONS keeps the legacy path below, unchanged.
+  if (proposal.market === "FOREX") {
+    if (!proposal.forex) {
+      return {
+        ok: true,
+        decision: finalizeDecision({
+          allowed: false,
+          severity: "BLOCK",
+          reasonCodes: ["TRADE_RISK_INVALID"],
+          warnings: [],
+          violatedRules: [
+            {
+              code: "TRADE_RISK_INVALID",
+              severity: "BLOCK",
+              message:
+                "Forex proposals require the full proposal detail (symbol, direction, entry, stop-loss, volume).",
+            },
+          ],
+          recommendedAction: "REVIEW_ACCOUNT",
+          remainingRiskBudget: emptyBudget(account.currency),
+          evaluatedAt,
+        }),
+      };
+    }
+    const fx = await evaluateForexTradeRisk(
+      proposal.userId,
+      proposal.tradingAccountId,
+      proposal.forex,
+      opts,
+    );
+    if (!fx.ok) {
+      const code = fx.code;
+      return {
+        ok: true,
+        decision: finalizeDecision({
+          allowed: false,
+          severity: "BLOCK",
+          reasonCodes: [code === "UNKNOWN_SYMBOL" ? "TRADE_RISK_INVALID" : "ACCOUNT_NOT_FOUND"],
+          warnings: [],
+          violatedRules: [
+            {
+              code: code === "UNKNOWN_SYMBOL" ? "TRADE_RISK_INVALID" : "ACCOUNT_NOT_FOUND",
+              severity: "BLOCK",
+              message: fx.message,
+            },
+          ],
+          recommendedAction: code === "UNKNOWN_SYMBOL" ? "REVIEW_ACCOUNT" : "REVIEW_ACCOUNT",
+          remainingRiskBudget: emptyBudget(account.currency),
+          evaluatedAt,
+        }),
+      };
+    }
+    const shared = toSharedDecision(fx.decision);
+    return {
+      ok: true,
+      decision: {
+        allowed: shared.allowed,
+        severity: shared.severity,
+        reasonCodes: shared.reasonCodes as RiskReasonCode[],
+        warnings: shared.warnings as RiskWarning[],
+        violatedRules: shared.violatedRules as RiskRuleViolation[],
+        recommendedAction: shared.recommendedAction as TradeRiskDecision["recommendedAction"],
+        remainingRiskBudget: shared.remainingRiskBudget as unknown as RemainingRiskBudget,
+        evaluatedAt: shared.evaluatedAt,
+        forex: fx.decision,
+      } as TradeRiskDecision & { forex?: ForexRiskDecision },
+    };
+  }
+
+  // 4. Shared rule-set — the legacy engine runs for BINARY proposals.
+  const effectiveStake = proposal.stake ?? 0;
   const legacy = await evaluateRisk(
     {
       userId: proposal.userId,
       tradingAccountId: proposal.tradingAccountId,
       stake: effectiveStake,
-      direction: proposal.market === "FOREX" ? undefined : proposal.direction,
+      direction: proposal.direction,
     },
     opts,
   );
 
-  // 4. Profile for the remaining-risk budget (same fallback chain the legacy
+  // 5. Profile for the remaining-risk budget (same fallback chain the legacy
   //    engine uses — re-fetched here; a single indexed query).
   const profile = await getRiskProfileForBudget(proposal.userId, proposal.tradingAccountId);
 
