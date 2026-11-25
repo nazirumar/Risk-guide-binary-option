@@ -109,7 +109,9 @@ export default async function DashboardPage() {
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
             {activeAccount.name} ({activeAccount.broker}) · {activeAccount.currency}
-            {activeLockout && <span className="ml-2 text-warning font-medium">· Trading locked</span>}
+            {activeLockout && (
+              <span className="ml-2 text-warning font-medium">· Trading locked</span>
+            )}
           </p>
         </div>
         <Link href="/app/trades">
@@ -220,7 +222,14 @@ export default async function DashboardPage() {
       {/* Phase 28 — "Market now" widget: top 3 pairs + next high-impact news */}
       <MarketNowWidget />
 
-      <DailyGoalTracker goalAmount={100} currentAmount={Number((stats as any).todayPL?.toString() || 0) > 0 ? Number((stats as any).todayPL?.toString() || 0) : 0} />
+      <DailyGoalTracker
+        goalAmount={100}
+        currentAmount={
+          Number((stats as any).todayPL?.toString() || 0) > 0
+            ? Number((stats as any).todayPL?.toString() || 0)
+            : 0
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <TradingStreak currentStreak={currentLossStreak === 0 ? 0 : 0} bestStreak={0} />

@@ -101,7 +101,8 @@ export function CompoundingCalculator() {
           <div className="flex justify-between">
             <span className="text-muted-foreground">Net Gain/Loss</span>
             <span className={`font-medium ${gain >= 0 ? "text-profit" : "text-loss"}`}>
-              {gain >= 0 ? "+" : ""}${gain.toFixed(2)} ({gainPercent >= 0 ? "+" : ""}{gainPercent.toFixed(1)}%)
+              {gain >= 0 ? "+" : ""}${gain.toFixed(2)} ({gainPercent >= 0 ? "+" : ""}
+              {gainPercent.toFixed(1)}%)
             </span>
           </div>
           <p className="text-xs text-muted-foreground">

@@ -9,18 +9,18 @@ import { Label } from "@/components/ui/label";
 function riskOfRuinApprox(winRate: number, payoutPercent: number, riskPercent: number): number {
   if (winRate <= 0) return 100;
   if (winRate >= 1) return 0;
-  
+
   const edge = winRate * (1 + payoutPercent) - 1;
   if (edge <= 0) return 99.9;
-  
+
   const q = 1 - winRate;
   const p = winRate;
   const b = payoutPercent;
   const f = riskPercent / 100;
-  
+
   if (f <= 0) return 0;
   if (f >= 1) return 100;
-  
+
   const ruin = Math.pow(q / (p * (1 + b)), 1 / f);
   return Math.min(99.9, Math.max(0.1, ruin * 100));
 }

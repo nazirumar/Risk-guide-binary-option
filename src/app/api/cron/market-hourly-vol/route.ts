@@ -74,7 +74,16 @@ export async function GET(req: Request) {
           await prisma.hourlyVolatilityStat.upsert({
             where: { instrumentId_weekday_hourUtc: { instrumentId: inst.id, weekday, hourUtc } },
             update: { avgAtrPercent: avg, p20, p50, p80, sampleDays: b.days.size },
-            create: { instrumentId: inst.id, weekday, hourUtc, avgAtrPercent: avg, p20, p50, p80, sampleDays: b.days.size },
+            create: {
+              instrumentId: inst.id,
+              weekday,
+              hourUtc,
+              avgAtrPercent: avg,
+              p20,
+              p50,
+              p80,
+              sampleDays: b.days.size,
+            },
           });
           total++;
         }

@@ -68,9 +68,14 @@ export async function getMarketEdgeAction(input: {
     const settings = await getMarketWarningSettings(userId);
     return {
       ok: true,
-      message: market.hasData ? "Live market data available." : "No market data for this instrument.",
+      message: market.hasData
+        ? "Live market data available."
+        : "No market data for this instrument.",
       market,
-      settings: { warningsEnabled: settings.warningsEnabled, ignoreAvoidOnDemo: settings.ignoreAvoidOnDemo },
+      settings: {
+        warningsEnabled: settings.warningsEnabled,
+        ignoreAvoidOnDemo: settings.ignoreAvoidOnDemo,
+      },
     };
   } catch (e) {
     // Advisory surface — degrade to "no data" instead of breaking the form.

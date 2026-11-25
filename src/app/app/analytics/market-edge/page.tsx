@@ -44,8 +44,7 @@ function ReliabilityTag({ rating }: { rating: string }) {
   );
 }
 
-const pct = (x: number, decimals = 0) =>
-  formatPercent(x, { alreadyPercent: false, decimals });
+const pct = (x: number, decimals = 0) => formatPercent(x, { alreadyPercent: false, decimals });
 
 const SESSION_ORDER: SessionKey[] = [
   "ASIAN",
@@ -315,11 +314,18 @@ export default async function MarketEdgePage() {
       />
 
       {/* Plain-language insights */}
-      <section className="rounded-lg border border-border p-4 space-y-2" data-testid="edge-insights">
+      <section
+        className="rounded-lg border border-border p-4 space-y-2"
+        data-testid="edge-insights"
+      >
         <h2 className="text-base font-semibold">What your history shows</h2>
         <ul className="space-y-1.5">
           {report.insights.map((i) => (
-            <li key={i.id} className="flex items-start gap-2 text-sm" data-testid={`edge-insight-${i.id}`}>
+            <li
+              key={i.id}
+              className="flex items-start gap-2 text-sm"
+              data-testid={`edge-insight-${i.id}`}
+            >
               <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span>{i.text}</span>
             </li>
@@ -398,9 +404,7 @@ function GroupTable({
 }: {
   title: string;
   testid: string;
-  groups: Array<
-    EdgeGroup & { pair?: string; session?: string }
-  >;
+  groups: Array<EdgeGroup & { pair?: string; session?: string }>;
   currency: string;
   note?: string;
 }) {

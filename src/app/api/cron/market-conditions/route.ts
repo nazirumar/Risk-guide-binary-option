@@ -49,10 +49,23 @@ export async function GET(req: Request) {
       try {
         const since = new Date(now.getTime() - CONDITION_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
         const candleRows = await prisma.candle.findMany({
-          where: { instrumentId: inst.id, granularity: CONDITION_GRANULARITY, time: { gte: since } },
+          where: {
+            instrumentId: inst.id,
+            granularity: CONDITION_GRANULARITY,
+            time: { gte: since },
+          },
           orderBy: { time: "asc" },
           take: MAX_CONDITION_CANDLES,
-          select: { time: true, open: true, high: true, low: true, close: true, volume: true, bid: true, ask: true },
+          select: {
+            time: true,
+            open: true,
+            high: true,
+            low: true,
+            close: true,
+            volume: true,
+            bid: true,
+            ask: true,
+          },
         });
 
         const ctx = buildConditionContext({
@@ -69,8 +82,23 @@ export async function GET(req: Request) {
 
         await prisma.marketCondition.upsert({
           where: { instrumentId: inst.id },
-          update: { score: result.score, rating: result.rating, factors: result.factors, reasons: result.reasons, meta, computedAt: now },
-          create: { instrumentId: inst.id, score: result.score, rating: result.rating, factors: result.factors, reasons: result.reasons, meta, computedAt: now },
+          update: {
+            score: result.score,
+            rating: result.rating,
+            factors: result.factors,
+            reasons: result.reasons,
+            meta,
+            computedAt: now,
+          },
+          create: {
+            instrumentId: inst.id,
+            score: result.score,
+            rating: result.rating,
+            factors: result.factors,
+            reasons: result.reasons,
+            meta,
+            computedAt: now,
+          },
         });
         scored++;
       } catch {}

@@ -46,7 +46,9 @@ export function QuickStats({
             )}
             <div>
               <p className="text-xs text-muted-foreground">P/L</p>
-              <p className={`text-lg font-semibold ${profitLoss >= 0 ? "text-profit" : "text-loss"}`}>
+              <p
+                className={`text-lg font-semibold ${profitLoss >= 0 ? "text-profit" : "text-loss"}`}
+              >
                 {profitLoss >= 0 ? "+" : ""}${profitLoss.toFixed(2)}
               </p>
             </div>

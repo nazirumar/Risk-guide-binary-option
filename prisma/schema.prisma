@@ -338,6 +338,8 @@ model User {
   importBatches          ImportBatch[]
   payments               Payment[]
   marketFavorites        MarketFavorite[]
+  tradePlans             TradePlan[] // Phase 7 (forex planner)
+  checklistTemplates     ChecklistTemplate[] // Phase 7 (forex planner)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -488,6 +490,7 @@ model TradingAccount {
   forexRiskEvents  ForexRiskEvent[] // Phase 4 (forex risk)
   mt5Accounts      Mt5Account[] // Phase 6 (MT5 sync)
   equitySnapshots  AccountEquitySnapshot[] // Phase 4 (forex risk)
+  tradePlans       TradePlan[] // Phase 7 (forex planner)
   sessions         TradingSession[]
   balanceChecks    BalanceCheck[]
   withdrawalRules  WithdrawalRule[]
@@ -1747,6 +1750,8 @@ model ForexStrategy {
 
   user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   trades ForexTradeDetail[]
+  tradePlans        TradePlan[]        // Phase 7 (forex planner)
+  checklistTemplates ChecklistTemplate[] // Phase 7 (forex planner)
 
   @@index([userId, isActive])
 }
@@ -2126,4 +2131,208 @@ model Mt5AuditLog {
   connection Mt5Connection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 7 — Forex trade planner & pre-trade checklist. STRICTLY ADDITIVE:
+// no existing model, column or row changes semantics. A TradePlan is a
+// PERSONAL preparation record — RiskGuard never places orders and never
+// executes anything on a broker. Money fields are NUMERIC in the ACCOUNT
+// currency; every calculation snapshot keeps the engine assumptions so a
+// historical approval is never silently reinterpreted (§11).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Lifecycle of a trade plan (spec §6). Terminal states: MISSED, CANCELLED,
+/// EXPIRED, REVIEWED (EXECUTED → REVIEWED is the only transition out of it).
+enum TradePlanStatus {
+  DRAFT
+  READY
+  BLOCKED
+  ACTIVE
+  EXECUTED
+  MISSED
+  CANCELLED
+  EXPIRED
+  REVIEWED
+}
+
+/// BUY/SELL as the trader thinks (§3); mapped to LONG/SHORT internally.
+enum TradePlanDirection {
+  BUY
+  SELL
+}
+
+/// How the plan was actually executed in MT5 (§12).
+enum TradePlanExecutionStatus {
+  AS_PLANNED
+  MODIFIED
+  NOT_EXECUTED
+}
+
+/// Checklist categories (§7) — CUSTOM covers user-added categories.
+enum ChecklistItemCategory {
+  MARKET_CONDITIONS
+  SETUP_CONFIRMATION
+  RISK_MANAGEMENT
+  DISCIPLINE
+  CUSTOM
+}
+
+/// A planned (not executed) forex trade. Prices are the PLANNED levels;
+/// actual execution values live in the `actual*` columns and the linked
+/// journal trade. The plan row is the historical record — risk-profile
+/// changes must NOT retroactively alter an approval (approvedSnapshot).
+model TradePlan {
+  id               String              @id @default(cuid())
+  userId           String
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradingAccountId String
+  tradingAccount   TradingAccount      @relation(fields: [tradingAccountId], references: [id], onDelete: Cascade)
+
+  /// Normalized symbol (EURUSD) — journal-compatible spelling.
+  symbol           String
+  /// Broker spelling as entered/displayed (EURUSD.m), for MT5 matching.
+  symbolRaw        String?
+  direction        TradePlanDirection
+
+  // Planned levels (§3).
+  plannedEntry     Decimal             @db.Decimal(18, 8)
+  stopLoss         Decimal?            @db.Decimal(18, 8)
+  targets          TradePlanTarget[]
+
+  // Sizing inputs (§3/§4).
+  plannedVolume    Decimal?            @db.Decimal(12, 2)
+  riskBasis        String              @default("EQUITY")
+  riskPercentage   Decimal?            @db.Decimal(9, 4)
+  fixedCashRisk    Decimal?            @db.Decimal(18, 2)
+
+  // Calculation snapshot in the ACCOUNT currency (§4 — never recomputed
+  // retroactively; the live workspace recalculates on each input change).
+  riskAmount       Decimal?            @db.Decimal(18, 2)
+  riskPercent      Decimal?            @db.Decimal(9, 4)
+  plannedRR        Decimal?            @db.Decimal(10, 4)
+  pipValuePerLot   Decimal?            @db.Decimal(18, 8)
+  stopLossPips     Decimal?            @db.Decimal(12, 2)
+  notionalExposure Decimal?            @db.Decimal(20, 2)
+  marginEstimate   Decimal?            @db.Decimal(20, 2)
+  calcAssumptions  Json?
+
+  // Classification (§3/§8).
+  strategyId       String?
+  forexStrategy    ForexStrategy?      @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  setupType        String?
+  setupLabel       String?
+  timeframe        String?
+  session          String?
+  plannedEntryTime DateTime?
+  expiresAt        DateTime?
+
+  // Planning notes (§3).
+  marketBias            String? @db.Text
+  setupRationale        String? @db.Text
+  entryConfirmation     String? @db.Text
+  liquidityTarget       String? @db.Text
+  invalidationCondition String? @db.Text
+  notes                 String? @db.Text
+
+  // Snapshots (§10/§11).
+  marketDataSnapshot Json?
+  riskDecision       Json?
+  riskEvaluatedAt    DateTime?
+  checklistResults   Json?
+  /// Template the checklist snapshot came from (SetNull: plans keep their
+  /// own snapshot, so deleting a template never loses the answers).
+  checklistTemplateId String?
+  checklistTemplate   ChecklistTemplate? @relation(fields: [checklistTemplateId], references: [id], onDelete: SetNull)
+  approvedSnapshot   Json?
+
+  // Lifecycle (§6).
+  status           TradePlanStatus     @default(DRAFT)
+  statusReason     String?
+
+  // Execution tracking (§12).
+  executedAt           DateTime?
+  executionStatus      TradePlanExecutionStatus?
+  actualEntry          Decimal? @db.Decimal(18, 8)
+  actualVolume         Decimal? @db.Decimal(12, 2)
+  actualStopLoss       Decimal? @db.Decimal(18, 8)
+  actualTakeProfit     Decimal? @db.Decimal(18, 8)
+  executionSpread      Decimal? @db.Decimal(12, 4)
+  slippagePips         Decimal? @db.Decimal(12, 4)
+  executionNotes       String?  @db.Text
+  matchedMt5PositionId String?
+
+  // Plan-to-journal conversion (§13) — idempotent via the unique FK.
+  journalTradeId   String?  @unique
+  convertedAt      DateTime?
+
+  statusHistory    TradePlanStatusHistory[]
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  @@index([userId, status])
+  @@index([tradingAccountId, status])
+  @@index([userId, createdAt])
+}
+
+/// TP1..TP3 with optional planned partial-exit percentages (§9). Multiple
+/// targets scale the R:R — they are NOT independent trades.
+model TradePlanTarget {
+  id             String    @id @default(cuid())
+  planId         String
+  plan           TradePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// 1 = TP1, 2 = TP2, 3 = TP3.
+  level          Int
+  price          Decimal   @db.Decimal(18, 8)
+  /// Planned partial exit share of the position (0–100, TP1+TP2+TP3 ≤ 100).
+  partialPercent Decimal?  @db.Decimal(5, 2)
+
+  @@unique([planId, level])
+}
+
+/// Append-only lifecycle audit (§6): every transition with who/when/why.
+model TradePlanStatusHistory {
+  id         String           @id @default(cuid())
+  planId     String
+  plan       TradePlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  userId     String
+  fromStatus TradePlanStatus?
+  toStatus   TradePlanStatus
+  reason     String?
+  createdAt  DateTime         @default(now())
+
+  @@index([planId, createdAt])
+}
+
+/// A reusable pre-trade checklist (§7). One per user is marked isDefault;
+/// strategies can bind a dedicated template.
+model ChecklistTemplate {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  strategyId String?
+  forexStrategy ForexStrategy? @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  isDefault  Boolean      @default(false)
+  items      ChecklistItem[]
+  /// Plans that used this template (SetNull on the FK keeps plan snapshots).
+  tradePlans TradePlan[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([userId])
+}
+
+/// One checklist row (§7). Enabled items appear on the pre-trade checklist;
+/// disabled ones stay in the template for re-enabling.
+model ChecklistItem {
+  id         String                @id @default(cuid())
+  templateId String
+  template   ChecklistTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  category   ChecklistItemCategory @default(CUSTOM)
+  label      String
+  enabled    Boolean               @default(true)
+  sortOrder  Int                   @default(0)
+
+  @@index([templateId, sortOrder])
 }

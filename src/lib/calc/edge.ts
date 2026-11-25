@@ -98,8 +98,7 @@ function toGroup(key: string, trades: EdgeTradeInput[]): EdgeGroup {
   const n = trades.length;
   const wins = trades.reduce((acc, t) => (t.win ? acc + 1 : acc), 0);
   const totalPnl = trades.reduce((acc, t) => acc + t.pnl, 0);
-  const avgPayoutRaw =
-    n === 0 ? 0 : trades.reduce((acc, t) => acc + t.payoutPercent, 0) / n;
+  const avgPayoutRaw = n === 0 ? 0 : trades.reduce((acc, t) => acc + t.payoutPercent, 0) / n;
   // reliabilityRating needs a positive payout for break-even. Groups with a
   // zero/invalid average (bad rows) fall back to 0.8 so the tier math stays
   // defined — the tier itself only depends on sample size.

@@ -61,14 +61,28 @@ export async function GET() {
           where: { instrumentId: inst.id, granularity: CONDITION_GRANULARITY, time: { gte: from } },
           orderBy: { time: "asc" },
           take: MAX_CONDITION_CANDLES,
-          select: { time: true, open: true, high: true, low: true, close: true, volume: true, bid: true, ask: true },
+          select: {
+            time: true,
+            open: true,
+            high: true,
+            low: true,
+            close: true,
+            volume: true,
+            bid: true,
+            ask: true,
+          },
         });
 
         let lastSuccessAt: Date | null = null;
 
         if (candleRows.length < 50) {
           try {
-            const candles = await provider.getCandles(inst.symbol, CONDITION_GRANULARITY, from, now);
+            const candles = await provider.getCandles(
+              inst.symbol,
+              CONDITION_GRANULARITY,
+              from,
+              now,
+            );
             if (candles.length > 0) {
               candleRows = candles.map((c) => ({
                 time: c.time,
@@ -88,7 +102,12 @@ export async function GET() {
         const newest = candleRows.length > 0 ? candleRows[candleRows.length - 1].time : null;
         if (!newest || now.getTime() - newest.getTime() > 180000) {
           try {
-            const candles = await provider.getCandles(inst.symbol, CONDITION_GRANULARITY, new Date(now.getTime() - 2 * 60 * 60 * 1000), now);
+            const candles = await provider.getCandles(
+              inst.symbol,
+              CONDITION_GRANULARITY,
+              new Date(now.getTime() - 2 * 60 * 60 * 1000),
+              now,
+            );
             if (candles.length > 0) {
               candleRows = candles.map((c) => ({
                 time: c.time,
@@ -140,8 +159,12 @@ export async function GET() {
         const result = conditionScore(ctx);
         const meta = computeConditionMeta(ctx, result.factors);
 
-        const rating = result.rating === "GOOD" || result.rating === "AVOID" ? result.rating : "CAUTION";
-        const maxSampleDays = inst.hourlyStats.reduce((m: number, s: any) => Math.max(m, s.sampleDays), 0);
+        const rating =
+          result.rating === "GOOD" || result.rating === "AVOID" ? result.rating : "CAUTION";
+        const maxSampleDays = inst.hourlyStats.reduce(
+          (m: number, s: any) => Math.max(m, s.sampleDays),
+          0,
+        );
 
         pairs.push({
           instrumentId: inst.id,
@@ -189,8 +212,18 @@ export async function GET() {
     });
   } catch (e: any) {
     return NextResponse.json(
-      { serverTime: now.toISOString(), isStale: true, dataAgeSeconds: null, provider: null, providerLagSeconds: null, providerLastError: e?.message, marketClosed: false, pairs: [], nextNews: null },
-      { status: 200 }
+      {
+        serverTime: now.toISOString(),
+        isStale: true,
+        dataAgeSeconds: null,
+        provider: null,
+        providerLagSeconds: null,
+        providerLastError: e?.message,
+        marketClosed: false,
+        pairs: [],
+        nextNews: null,
+      },
+      { status: 200 },
     );
   }
 }

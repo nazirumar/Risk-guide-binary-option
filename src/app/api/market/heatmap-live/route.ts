@@ -75,7 +75,12 @@ export async function GET(req: Request) {
         const keyB = `${weekday}:${hour}`;
         const b = buckets.get(keyB);
         if (!b || b.days.size < 10 || b.values.length === 0) {
-          cells.push({ weekday, hourUtc: hour, avgAtrPercent: null, sampleDays: b?.days.size ?? 0 });
+          cells.push({
+            weekday,
+            hourUtc: hour,
+            avgAtrPercent: null,
+            sampleDays: b?.days.size ?? 0,
+          });
         } else {
           const sorted = [...b.values].sort((x, y) => x - y);
           const avg = sorted.reduce((a, v) => a + v, 0) / sorted.length;

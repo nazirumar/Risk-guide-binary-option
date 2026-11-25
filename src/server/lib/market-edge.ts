@@ -20,10 +20,7 @@ import { normalizeRating } from "@/lib/market/trade-snapshot";
 /** Newest-N cap — well above what the tables need, bounded for perf. */
 const REPORT_TRADE_LIMIT = 5000;
 
-export async function getMarketEdgeReport(
-  userId: string,
-  timezone: string,
-): Promise<EdgeReport> {
+export async function getMarketEdgeReport(userId: string, timezone: string): Promise<EdgeReport> {
   const rows = await db.trade.findMany({
     where: {
       userId,

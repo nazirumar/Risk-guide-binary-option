@@ -12,19 +12,19 @@ edge. Built with Next.js 16 + TypeScript + Prisma + Tailwind + shadcn/ui.
 
 ## Features
 
-| Module                    | Description                                                                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Trade Journal**         | Fast mobile-first trade entry with searchable asset combobox, emotion tags, screenshot uploads, quick-close WIN/LOSS/TIE             |
-| **Accounts & Cash Flow**  | Create DEMO/REAL accounts, record deposits/withdrawals/bonuses, reconcile against broker statements                                  |
-| **Risk Rules & Lockouts** | Per-account limits (risk %, daily loss, consecutive losses, cooldowns), auto-lockout on breach, override with audit logging          |
-| **Stake Calculator**      | Recommended stake, Kelly (full/half/quarter), 8 staking plans (incl. Martingale with red warning + hard cap), Monte Carlo simulation |
-| **Analytics**             | Equity curve + drawdown chart, win rate by asset/hour/weekday/strategy/emotion, insights panel, period comparison                    |
-| **Goals & Sessions**      | Daily/weekly/monthly profit targets, trading sessions with auto-linked trades, pre-trade checklist, compounding planner              |
-| **Reports**               | Printable reports, CSV/XLSX export, CSV import wizard, full JSON backup/restore                                                      |
-| **Statement Import**      | CSV/TSV broker statement import with Groq column mapping, preview, idempotent batched commit and balance recompute (Phase 30.3)       |
-| **AI Journal Coach**      | Opt-in Groq-powered journal coach with import-aware context and mandatory disclosure guardrails (Phase 30.2)                          |
+| Module                    | Description                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Trade Journal**         | Fast mobile-first trade entry with searchable asset combobox, emotion tags, screenshot uploads, quick-close WIN/LOSS/TIE                          |
+| **Accounts & Cash Flow**  | Create DEMO/REAL accounts, record deposits/withdrawals/bonuses, reconcile against broker statements                                               |
+| **Risk Rules & Lockouts** | Per-account limits (risk %, daily loss, consecutive losses, cooldowns), auto-lockout on breach, override with audit logging                       |
+| **Stake Calculator**      | Recommended stake, Kelly (full/half/quarter), 8 staking plans (incl. Martingale with red warning + hard cap), Monte Carlo simulation              |
+| **Analytics**             | Equity curve + drawdown chart, win rate by asset/hour/weekday/strategy/emotion, insights panel, period comparison                                 |
+| **Goals & Sessions**      | Daily/weekly/monthly profit targets, trading sessions with auto-linked trades, pre-trade checklist, compounding planner                           |
+| **Reports**               | Printable reports, CSV/XLSX export, CSV import wizard, full JSON backup/restore                                                                   |
+| **Statement Import**      | CSV/TSV broker statement import with Groq column mapping, preview, idempotent batched commit and balance recompute (Phase 30.3)                   |
+| **AI Journal Coach**      | Opt-in Groq-powered journal coach with import-aware context and mandatory disclosure guardrails (Phase 30.2)                                      |
 | **News Briefing**         | Worker-only news agent (allowlisted sources, robots.txt, dedupe) with Groq classification and timezone-aware digests, off by default (Phase 30.4) |
-| **Telegram Alerts**       | Trade-added alerts and scheduled daily summaries via Telegram bot                                                                     |
+| **Telegram Alerts**       | Trade-added alerts and scheduled daily summaries via Telegram bot                                                                                 |
 
 ## Tech Stack
 

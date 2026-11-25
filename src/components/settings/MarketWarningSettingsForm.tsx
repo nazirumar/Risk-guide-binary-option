@@ -109,8 +109,8 @@ export function MarketWarningSettingsForm({ defaults }: { defaults: MarketWarnin
               AVOID discipline weight (0–10)
             </Label>
             <p className="text-xs text-muted-foreground mt-0.5 mb-1.5">
-              Points the daily discipline score loses when you save a trade after ignoring an
-              AVOID warning. 0 turns the deduction off.
+              Points the daily discipline score loses when you save a trade after ignoring an AVOID
+              warning. 0 turns the deduction off.
             </p>
             <Input
               id="mw-weight"

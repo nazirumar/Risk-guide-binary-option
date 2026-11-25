@@ -84,9 +84,7 @@ export function PayoutCalculator() {
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">Expected Value</span>
-            <span
-              className={`font-medium ${ev >= 0 ? "text-profit" : "text-loss"}`}
-            >
+            <span className={`font-medium ${ev >= 0 ? "text-profit" : "text-loss"}`}>
               {ev >= 0 ? "+" : ""}${ev.toFixed(2)}
             </span>
           </div>

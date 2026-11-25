@@ -69,7 +69,12 @@ export async function getLivePairCondition(
 
   // The pure builder performs the staleness + rating trust checks.
   const snapshot = snapshotFromCondition(
-    { rating: condition.rating, score: condition.score, meta: condition.meta, computedAt: condition.computedAt },
+    {
+      rating: condition.rating,
+      score: condition.score,
+      meta: condition.meta,
+      computedAt: condition.computedAt,
+    },
     now,
   );
   if (snapshot.marketDataMissing) return null;
@@ -77,9 +82,8 @@ export async function getLivePairCondition(
   const meta = (condition.meta ?? null) as Record<string, unknown> | null;
   const nextNewsTitle = typeof meta?.nextNewsTitle === "string" ? meta.nextNewsTitle : null;
   const nextNewsRaw = meta?.nextNewsMinutesTo;
-  const nextNewsMinutesTo = typeof nextNewsRaw === "number" && Number.isFinite(nextNewsRaw)
-    ? nextNewsRaw
-    : null;
+  const nextNewsMinutesTo =
+    typeof nextNewsRaw === "number" && Number.isFinite(nextNewsRaw) ? nextNewsRaw : null;
 
   return {
     instrumentId: condition.instrumentId,

@@ -30,9 +30,7 @@ export function DailyGoalTracker({
           </span>
         </div>
         <Progress value={progress} className="h-2" />
-        {isComplete && (
-          <p className="text-xs text-profit text-center">Goal achieved! 🎉</p>
-        )}
+        {isComplete && <p className="text-xs text-profit text-center">Goal achieved! 🎉</p>}
       </CardContent>
     </Card>
   );

@@ -32,7 +32,9 @@ import { sessionOf } from "@/lib/market/scoring";
 
 const NOW = new Date("2025-06-15T12:00:00Z");
 
-function freshRow(over: Partial<{ rating: string; score: number; meta: unknown; computedAt: Date }> = {}) {
+function freshRow(
+  over: Partial<{ rating: string; score: number; meta: unknown; computedAt: Date }> = {},
+) {
   return {
     rating: "GOOD",
     score: 82,
@@ -232,7 +234,10 @@ describe("describeAvoidWarning — dialog copy", () => {
     const d = describeAvoidWarning({
       rating: "AVOID",
       score: 35,
-      reasons: ["Volatility is unusually high for this hour, so price action is erratic.", "Second reason."],
+      reasons: [
+        "Volatility is unusually high for this hour, so price action is erratic.",
+        "Second reason.",
+      ],
       nextNewsTitle: null,
       nextNewsMinutesTo: null,
     });

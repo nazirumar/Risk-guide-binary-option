@@ -40,7 +40,8 @@ export function WinRateNeeded() {
             <span className="font-medium">{breakeven.toFixed(1)}%</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            You need to win at least {breakeven.toFixed(1)}% of trades to break even at {payout}% payout.
+            You need to win at least {breakeven.toFixed(1)}% of trades to break even at {payout}%
+            payout.
           </p>
         </div>
       </CardContent>

@@ -14,7 +14,7 @@ export function calculateBreakevenWinRate(payoutPercent: number): number {
 export function calculateExpectedValue(
   winRate: number,
   payoutPercent: number,
-  stake: number
+  stake: number,
 ): number {
   const profit = calculateProfit(stake, payoutPercent);
   const loss = -stake;

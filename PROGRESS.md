@@ -1770,3 +1770,45 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   (polling + checkpoints chosen); balance-type deals are facts only (no Transaction mapping yet);
   per-position SL-distance risk in the list view is accrued-exposure based (exact value computed
   in the Risk Center when specs allow). **Phase 7 NOT started** — awaiting instruction.
+
+## Phase 7 — Forex Trading Planner & Pre-Trade Checklist ✅ (2026-11-25)
+
+- **Gate**: prior-phase reports + source inspected; baseline re-run **81 files / 1563
+  tests, 1563 passed, exit 0** (fresh local PG cluster after sandbox recycle).
+- **Schema (additive)**: `TradePlan` (+ `TradePlanTarget`, `TradePlanStatusHistory`,
+  `ChecklistTemplate`, `ChecklistItem`; enums TradePlanStatus/Direction/
+  ExecutionStatus/ChecklistItemCategory). Decimal money columns, `approvedSnapshot`
+  frozen at approval, checklist snapshots self-contained, unique `journalTradeId`.
+  Pushed with `db:push` to both DBs (migrations stay SQLite-locked → P3019, unchanged).
+- **Pure lib** `src/lib/forex-planner/`: lifecycle state machine (9 statuses, server-
+  enforced, terminal states sealed), checklist defaults/scoring/validation, workspace
+  calc bundle (ORCHESTRATES Phase 3 engines — zero duplicated math), MT5 match scorer
+  (symbol hard-gate 30 / direction 25 / volume 20 / price 15 / time 10; direction
+  mismatch can never surface STRONG; broker decoration strip ≡ ingest normalizer),
+  ICT/SMC setup-label vocabulary (planning labels, never signals).
+- **Server**: `src/server/lib/forex-planner.ts` (workspace, dashboard, risk summary from
+  the REAL Phase 4 context, quote lookup w/ LIVE/CACHED/STALE/MANUAL, expiry sweep,
+  match candidates, calc serializer) + `src/server/actions/forex-planner.ts` (16
+  actions) + `GET /api/forex/planner/quote`. Server-side validation via
+  `evaluateForexTradeRisk` is the ONLY approval authority; blocked plans refuse edits
+  until corrected + re-evaluated; activation re-validates; approval snapshot immutable.
+- **UI**: `/app/forex-planner` (nav "Forex Trade Planner") — Planner tab (workspace,
+  debounced server recalc, RR strip, validation panel, checklist picker, ICT/SMC
+  chips), Dashboard tab (today's plans by status, real risk summary, plan-quality
+  flags, planned-vs-actual history, detail panel with lifecycle actions, execution
+  form, MT5 match review, convert), Checklists tab (template manager).
+- **Conversion**: idempotent plan→journal (unique FK + in-tx re-check, 120s tx),
+  actual-wins/planned-preserved, structured planner notes carried to setupNotes,
+  binary spine placeholders per journal convention. Slippage signed by direction.
+- **Tests**: 40 unit + 22 integration (`tests/forex/planner-*.test.ts`), full suite
+  **86 files / 1625 passed, exit 0** (baseline 1563 + 62). typecheck 0 errors.
+- **Docs**: `docs/planner/` ×7 (planner, validation, checklist, lifecycle, conversion,
+  execution tracking, implementation report).
+- **Fixes discovered by tests**: engine-sized volume now persists to `plannedVolume`
+  (validation previously fell back to 1.0 lots); `recordHistory` now takes the
+  transaction client (global-client write inside an open itx deadlocked the pool).
+- **Known limitations**: price-reaching-entry notifications need a worker-side trigger
+  loop (request-time quotes only — documented, no delivery claims); free margin is the
+  Phase 4 estimate; correlation stays inactive until a provider supplies series.
+  Route is `/app/forex-planner` (spec's literal `/forex/planner` deferred to the
+  existing `/app/forex-*` shell). **Phase 8 NOT started** — awaiting instruction.

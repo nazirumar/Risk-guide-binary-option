@@ -4,7 +4,11 @@ export function resolveFeedSymbol(broker: string, assetName: string): FeedResolu
   const name = assetName.trim().toUpperCase().replace(/\s+/g, " ");
   const isOtc = /OTC/.test(name) || /WEEKEND/.test(name);
   // Normalize
-  const cleaned = name.replace(/OTC/g, "").replace(/WEEKEND/g, "").replace(/[()]/g, "").trim();
+  const cleaned = name
+    .replace(/OTC/g, "")
+    .replace(/WEEKEND/g, "")
+    .replace(/[()]/g, "")
+    .trim();
   const compact = cleaned.replace(/[^A-Z]/g, "");
   // Common majors
   const majors: Record<string, string> = {

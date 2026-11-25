@@ -31,7 +31,10 @@ export type TradeMarketSnapshot = {
  * match an Instrument row — which is exactly how they end up "no data".
  */
 export function normalizeAssetToSymbol(asset: string): string {
-  return asset.trim().toUpperCase().replace(/[\/\s]+/g, "_");
+  return asset
+    .trim()
+    .toUpperCase()
+    .replace(/[\/\s]+/g, "_");
 }
 
 /** Normalize a raw condition rating; null when unknown (never guessed). */
@@ -83,9 +86,8 @@ export function snapshotFromCondition(
     typeof volRaw === "number" && Number.isFinite(volRaw) && volRaw >= 0 && volRaw <= 100
       ? volRaw
       : null;
-  const metaSession = typeof meta?.session === "string" && meta.session.length > 0
-    ? meta.session
-    : null;
+  const metaSession =
+    typeof meta?.session === "string" && meta.session.length > 0 ? meta.session : null;
 
   return {
     marketRating: rating,

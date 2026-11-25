@@ -117,8 +117,8 @@ export function MarketRatingPanel({
 
       {market.rating === "AVOID" && (
         <p className="text-[11px] leading-snug">
-          Conditions look unfavorable right now — you&apos;ll be asked to confirm before saving
-          this trade.
+          Conditions look unfavorable right now — you&apos;ll be asked to confirm before saving this
+          trade.
         </p>
       )}
       {market.rating === "CAUTION" && (
@@ -129,9 +129,9 @@ export function MarketRatingPanel({
 
       {personal ? (
         <p className="text-[11px] opacity-80" data-testid="market-rating-personal">
-          Your record here: {personal.trades} trades in {market.session ?? "this session"}, win
-          rate {Math.round(personal.winRate * 100)}% (range {Math.round(personal.winRateLow * 100)}
-          –{Math.round(personal.winRateHigh * 100)}%). Past results don&apos;t guarantee future
+          Your record here: {personal.trades} trades in {market.session ?? "this session"}, win rate{" "}
+          {Math.round(personal.winRate * 100)}% (range {Math.round(personal.winRateLow * 100)}–
+          {Math.round(personal.winRateHigh * 100)}%). Past results don&apos;t guarantee future
           outcomes.
         </p>
       ) : (

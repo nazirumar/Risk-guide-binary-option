@@ -93,7 +93,7 @@ describe("groupEdge — sample stats + Phase 20 statistics", () => {
     expect(g.wins).toBe(2);
     expect(g.winRate).toBe(0.5);
     expect(g.totalPnl).toBe(85 - 100 + 85 - 100);
-    expect(g.expectancy).toBe((-30) / 4);
+    expect(g.expectancy).toBe(-30 / 4);
     expect(g.avgPayout).toBeCloseTo((0.85 + 0.85 + 0.85 + 0.8) / 4, 10);
     expect(g.key).toBe("EUR/USD");
   });
@@ -346,10 +346,7 @@ describe("buildEdgeReport — groupings, insights, missing data", () => {
   it("hour keys are zero-padded for display", () => {
     const trades = [...seeded(2, { hour: 5 }), ...seeded(1, { hour: 17 })];
     const r = buildEdgeReport(trades);
-    expect(r.byPairHour.map((g) => g.key).sort()).toEqual([
-      "EUR/USD · 05:00",
-      "EUR/USD · 17:00",
-    ]);
+    expect(r.byPairHour.map((g) => g.key).sort()).toEqual(["EUR/USD · 05:00", "EUR/USD · 17:00"]);
   });
 
   it("volatility bucket grouping maps unknown to 'No data'", () => {

@@ -320,18 +320,17 @@ export function PreTradeConfirmDialog({
           {/* Phase 29: the trader's own result for this pair × session */}
           <SummaryRow label="Your record here">
             {market?.personal ? (
-              <span
-                className="text-xs font-medium"
-                data-testid="pretrade-market-personal"
-              >
-                {market.personal.trades} trades ·{" "}
-                {Math.round(market.personal.winRate * 100)}% win rate (range{" "}
-                {Math.round(market.personal.winRateLow * 100)}–
+              <span className="text-xs font-medium" data-testid="pretrade-market-personal">
+                {market.personal.trades} trades · {Math.round(market.personal.winRate * 100)}% win
+                rate (range {Math.round(market.personal.winRateLow * 100)}–
                 {Math.round(market.personal.winRateHigh * 100)}%) ·{" "}
                 {market.personal.reliability.toLowerCase()} reliability
               </span>
             ) : (
-              <span className="text-xs text-muted-foreground" data-testid="pretrade-market-personal">
+              <span
+                className="text-xs text-muted-foreground"
+                data-testid="pretrade-market-personal"
+              >
                 Need more trades (at least 30) to describe a pattern
               </span>
             )}

@@ -80,8 +80,8 @@ export function AvoidWarningDialog({
 
         <p className="text-[11px] text-muted-foreground">
           You can still take the trade — the rating describes current conditions, not the outcome.
-          If you continue, the choice is logged and counts toward your daily discipline score.
-          Past results don&apos;t guarantee future results.
+          If you continue, the choice is logged and counts toward your daily discipline score. Past
+          results don&apos;t guarantee future results.
         </p>
 
         <DialogFooter className="gap-2 sm:gap-0">

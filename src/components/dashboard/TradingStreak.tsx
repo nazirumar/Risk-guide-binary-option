@@ -3,7 +3,13 @@
 import { Flame } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function TradingStreak({ currentStreak = 0, bestStreak = 0 }: { currentStreak?: number; bestStreak?: number }) {
+export function TradingStreak({
+  currentStreak = 0,
+  bestStreak = 0,
+}: {
+  currentStreak?: number;
+  bestStreak?: number;
+}) {
   return (
     <Card>
       <CardHeader>

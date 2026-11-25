@@ -75,7 +75,10 @@ const DERIV_SYMBOL_MAP: Record<string, string> = {
 };
 
 function normalizeDerivSymbol(pair: string): string {
-  const normalized = pair.trim().toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  const normalized = pair
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "_");
   return DERIV_SYMBOL_MAP[normalized] ?? `frx${normalized}`;
 }
 
@@ -103,7 +106,14 @@ function normalizeDerivGranularity(granularity: string): number {
 type DerivCandleResponse = {
   req_id?: number;
   msg_type?: string;
-  candles?: Array<{ epoch: number; open: number; high: number; low: number; close: number; volume?: number }>;
+  candles?: Array<{
+    epoch: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume?: number;
+  }>;
   error?: { code?: string; message?: string };
 };
 
@@ -169,7 +179,10 @@ export class DerivProvider implements MarketDataProvider {
         };
 
         const timer = setTimeout(
-          () => finish(new Error(`Deriv: no response within ${DERIV_REQUEST_TIMEOUT_MS}ms (${endpoint})`)),
+          () =>
+            finish(
+              new Error(`Deriv: no response within ${DERIV_REQUEST_TIMEOUT_MS}ms (${endpoint})`),
+            ),
           DERIV_REQUEST_TIMEOUT_MS,
         );
 
@@ -200,7 +213,8 @@ export class DerivProvider implements MarketDataProvider {
         };
 
         ws.onerror = () => finish(new Error(`Deriv: WebSocket connection failed (${endpoint})`));
-        ws.onclose = () => finish(new Error(`Deriv: connection closed before a response (${endpoint})`));
+        ws.onclose = () =>
+          finish(new Error(`Deriv: connection closed before a response (${endpoint})`));
       });
 
     return (async () => {
@@ -299,9 +313,14 @@ export class DerivProvider implements MarketDataProvider {
         },
       });
       if (!res.ok) {
-        return { ok: false, detail: `Deriv REST ${res.status} — check DERIV_API_TOKEN / DERIV_APP_ID` };
+        return {
+          ok: false,
+          detail: `Deriv REST ${res.status} — check DERIV_API_TOKEN / DERIV_APP_ID`,
+        };
       }
-      const body = (await res.json()) as { data?: Array<{ account_type?: string; status?: string }> };
+      const body = (await res.json()) as {
+        data?: Array<{ account_type?: string; status?: string }>;
+      };
       const account = body.data?.[0];
       return {
         ok: true,
@@ -310,7 +329,10 @@ export class DerivProvider implements MarketDataProvider {
           : "token accepted",
       };
     } catch (e) {
-      return { ok: false, detail: `Deriv REST unreachable: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        ok: false,
+        detail: `Deriv REST unreachable: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
   }
 }

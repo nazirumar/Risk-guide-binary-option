@@ -22,6 +22,7 @@ import {
   Activity,
   Crosshair,
   UploadCloud,
+  ClipboardList,
 } from "lucide-react";
 
 /**
@@ -61,6 +62,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { label: "Stake Calculator", href: "/app/stake-calculator", icon: Calculator },
   { label: "Forex Calculators", href: "/app/forex-calculators", icon: Scale },
+  { label: "Forex Trade Planner", href: "/app/forex-planner", icon: ClipboardList },
   { label: "Forex Risk Center", href: "/app/forex-risk", icon: ShieldCheck },
   { label: "Forex Journal", href: "/app/forex-journal", icon: BookOpen },
   { label: "Forex Analytics", href: "/app/forex-analytics", icon: BarChart3 },
