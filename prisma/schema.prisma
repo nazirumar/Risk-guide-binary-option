@@ -340,6 +340,7 @@ model User {
   marketFavorites        MarketFavorite[]
   tradePlans             TradePlan[] // Phase 7 (forex planner)
   checklistTemplates     ChecklistTemplate[] // Phase 7 (forex planner)
+  newsRiskSettings       NewsRiskSettings? // Phase 8 (calendar news-risk)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -2239,6 +2240,10 @@ model TradePlan {
   marketDataSnapshot Json?
   riskDecision       Json?
   riskEvaluatedAt    DateTime?
+  /// Phase 8 (§9): news-risk evaluation AT THE PLANNED ENTRY TIME, frozen at
+  /// save. Later event revisions never rewrite this snapshot (§12).
+  newsRiskSnapshot   Json?
+  newsEvaluatedAt    DateTime?
   checklistResults   Json?
   /// Template the checklist snapshot came from (SetNull: plans keep their
   /// own snapshot, so deleting a template never loses the answers).
@@ -2335,4 +2340,115 @@ model ChecklistItem {
   sortOrder  Int                   @default(0)
 
   @@index([templateId, sortOrder])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 8 — Forex market intelligence: economic calendar & news-risk engine.
+// STRICTLY ADDITIVE. Calendar events are SHARED rows (provider-licensed data is
+// not per-user); notification preferences and blackout rules are PER-USER.
+// Economic values are NUMERIC(24,8) strings — units differ per indicator, so no
+// unit-specific math is ever performed on them. Timestamps are stored UTC.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Impact classification (spec §4).
+enum EconomicImpact {
+  LOW
+  MEDIUM
+  HIGH
+  UNKNOWN
+}
+
+/// Release lifecycle (spec §4).
+enum EconomicEventStatus {
+  SCHEDULED
+  UPCOMING
+  RELEASED
+  DELAYED
+  CANCELLED
+  REVISED
+  UNKNOWN
+}
+
+/// One scheduled economic event (spec §4). Every imported row keeps its source
+/// provider + provider event id; (provider, providerEventId) is the dedupe key.
+/// `previousValue` etc. are stored as strings without interpretation — units
+/// vary per indicator and no engine math touches them.
+model EconomicEvent {
+  id                  String              @id @default(cuid())
+  /// "CSV" | "MANUAL" | "MOCK" | a future HTTP provider id.
+  provider            String
+  providerEventId     String
+  eventName           String
+  country             String
+  /// ISO currency code the event is relevant for (USD, EUR, …).
+  currency            String
+  /// INTEREST_RATE | CPI | EMPLOYMENT | GDP | PMI | RETAIL_SALES | CLAIMS |
+  /// CENTRAL_BANK_SPEECH | MONETARY_POLICY | OTHER (free text kept when unknown).
+  category            String?
+  /// UTC timestamp of the scheduled release.
+  scheduledAt         DateTime
+  impact              EconomicImpact      @default(UNKNOWN)
+  previousValue       Decimal?            @db.Decimal(24, 8)
+  forecastValue       Decimal?            @db.Decimal(24, 8)
+  actualValue         Decimal?            @db.Decimal(24, 8)
+  /// Display unit exactly as supplied ("%", "K", "bn", …) — never normalized.
+  unit                String?
+  status              EconomicEventStatus @default(SCHEDULED)
+  /// Optional explicit instrument list supplied by the source/import.
+  affectedInstruments String[]            @default([])
+  description         String?             @db.Text
+  /// userId that imported/created the row (provenance for CSV/MANUAL).
+  importedBy          String?
+  /// Provider's own last-update stamp when it supplies one.
+  sourceUpdatedAt     DateTime?
+
+  revisions EconomicEventRevision[]
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  @@unique([provider, providerEventId])
+  @@index([scheduledAt])
+  @@index([currency, scheduledAt])
+  @@index([impact, scheduledAt])
+}
+
+/// Append-only revision audit (spec §12). Values used by saved trade plans are
+/// snapshotted THERE — revisions never rewrite history, they record deltas.
+model EconomicEventRevision {
+  id        String        @id @default(cuid())
+  eventId   String
+  event     EconomicEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// SCHEDULED_AT | PREVIOUS | FORECAST | ACTUAL | IMPACT | STATUS | CREATED
+  field     String
+  oldValue  String?
+  newValue  String?
+  /// "sync:<provider>" | "csv-import" | "manual-edit"
+  source    String
+  createdAt DateTime      @default(now())
+
+  @@index([eventId, createdAt])
+}
+
+/// Per-provider synchronization health (spec §10/§13).
+model CalendarSyncState {
+  id             String    @id @default(cuid())
+  provider       String    @unique
+  lastSuccessAt  DateTime?
+  lastAttemptAt  DateTime?
+  lastErrorAt    DateTime?
+  lastError      String?
+  eventsImported Int       @default(0)
+  requestsToday  Int       @default(0)
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Per-user news-risk configuration (spec §7/§13). The config JSON is validated
+/// by the Zod schema in src/lib/calendar/defaults.ts on every read/write.
+model NewsRiskSettings {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

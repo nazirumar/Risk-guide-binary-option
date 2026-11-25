@@ -82,8 +82,17 @@ d("forex risk engine — integration", () => {
     expect(r.decision.market).toBe("FOREX");
     expect(r.decision.accountId).toBe(forexAccount.id);
     expect(r.decision.evaluationId).toBeTruthy();
-    expect(r.decision.outcome).toBe("ALLOW"); // no rules configured → clean allow
-    expect(r.decision.severity).toBe("INFO");
+    // Phase 8 §7: with no calendar data ever synced and news validation
+    // mandatory by default, the decision is an HONEST ALLOW_WITH_WARNING —
+    // never a silent ALLOW.
+    // Phase 8 §7: with no calendar data ever synced and news validation
+    // mandatory by default, the decision is an HONEST ALLOW_WITH_WARNING —
+    // never a silent ALLOW. (The shared test DB may hold synced events from
+    // other suites, so the warning can be either the availability disclosure
+    // or a real NEWS_BLACKOUT — both are WARN-action news rules.)
+    expect(r.decision.outcome).toBe("ALLOW_WITH_WARNING");
+    expect(r.decision.reasonCodes.some((c) => c.startsWith("NEWS_"))).toBe(true);
+    expect(r.decision.severity).toBe("MEDIUM"); // WARN action → MEDIUM on the §13 scale
     expect(r.decision.remainingRiskBudget.currency).toBe("USD");
     expect(r.decision.assumptions.join(" ")).toContain("Correlation analysis inactive");
   });

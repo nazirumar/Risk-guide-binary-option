@@ -43,6 +43,7 @@ import {
   type ForexRemainingRiskBudget,
 } from "@/lib/forex-risk";
 import { buildReferenceRateProvider } from "@/server/lib/forex-calculators";
+import { evaluateNewsRuleForProposal } from "@/server/lib/calendar/news-rule";
 import { evaluateTradeRiskLimits } from "@/lib/forex-risk/trade-risk";
 import { evaluateOpenRisk, type OpenPositionInput } from "@/lib/forex-risk/open-risk";
 import { evaluateDailyLoss, startOfDayUtc } from "@/lib/forex-risk/daily-loss";
@@ -82,6 +83,8 @@ const CATEGORY_BY_CODE: Record<string, string> = {
   CORRELATION_CONCENTRATION: "CORRELATION_WARNING",
   MAX_CONSECUTIVE_LOSSES: "LOSS_STREAK",
   LOSS_STREAK: "LOSS_STREAK",
+  NEWS_BLACKOUT: "NEWS_BLACKOUT",
+  NEWS_CALENDAR_UNAVAILABLE: "NEWS_BLACKOUT",
   MAX_TRADES_PER_DAY: "TRADE_FREQUENCY_LIMIT",
   COOLDOWN_ACTIVE: "TRADE_FREQUENCY_LIMIT",
   ACTIVE_LOCKOUT: "TRADE_FREQUENCY_LIMIT",
@@ -631,6 +634,10 @@ export async function evaluateForexTradeRisk(
     discipline.streakActive,
   );
 
+  // ── News risk (Phase 8 §8) — decision-support folded in as a rule; the
+  // engine stays authoritative, binary logic untouched, settings load once.
+  const newsRule = await evaluateNewsRuleForProposal(userId, proposal.symbol, ctx.config, now);
+
   // ── Open risk ──────────────────────────────────────────────────────────────
   const openRisk = evaluateOpenRisk(ctx.openPositions, {
     config: ctx.config,
@@ -746,6 +753,7 @@ export async function evaluateForexTradeRisk(
       details: e.details,
     })),
     ...discipline.evaluations,
+    ...newsRule.evaluations,
   ];
 
   const drawdownRemaining =
@@ -785,6 +793,7 @@ export async function evaluateForexTradeRisk(
         ...margin.uncertainties,
         ...exposure.assumptions,
         ...discipline.assumptions,
+        ...newsRule.assumptions,
         correlationAssumption,
       ],
     }),

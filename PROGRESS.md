@@ -1812,3 +1812,43 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   Phase 4 estimate; correlation stays inactive until a provider supplies series.
   Route is `/app/forex-planner` (spec's literal `/forex/planner` deferred to the
   existing `/app/forex-*` shell). **Phase 8 NOT started** — awaiting instruction.
+
+## Phase 8 — Forex Market Intelligence & Economic Calendar ✅ (2026-11-25)
+
+- **Gate**: prior phases re-verified; baseline **86 files / 1625 tests, exit 0** on a
+  rebuilt local PG (sandbox cleaner wiped pg-embed binaries + `.env` again — both
+  restored; note: the working DB is the local embedded cluster).
+- **Provider research (verified, nothing invented)**: Finnhub calendar = paid add-on;
+  Trading Economics `guest:guest` discontinued → spec's no-provider path implemented:
+  `CalendarProvider` interface, `MOCK` provider (tests only, never in server runtime),
+  validated CSV import + manual events with explicit source labels, and a documented
+  `CALENDAR_PROVIDER` seam for a real provider later.
+- **Schema (additive, db:push to both DBs)**: `EconomicEvent` (shared rows, dedupe
+  `(provider, providerEventId)`, UTC timestamps, Decimal(24,8) values + unit kept
+  verbatim), `EconomicEventRevision` (append-only, VALUE-based comparison — `4` vs
+  `4.0` is NOT a revision), `CalendarSyncState` (health), `NewsRiskSettings`
+  (per-user Zod config), `TradePlan.newsRiskSnapshot/newsEvaluatedAt`.
+- **Pure lib** `src/lib/calendar/`: news-risk engine (ALLOW / ALLOW_WITH_WARNING /
+  BLOCK / INSUFFICIENT_DATA; missing-or-stale calendar NEVER silently allows — §7),
+  currency mapping (metals before FX-pair rule — test-caught; unsupported = honest
+  `known:false`), strict CSV parser (explicit-offset timestamps, plain decimals,
+  per-row errors, all-or-nothing), defaults + Zod schema.
+- **Engine integration (§8)**: `NEWS_BLACKOUT` rule folded into `evaluateForexTradeRisk`
+  (additive codes + `POSTPONE_ENTRY`/`SYNC_CALENDAR` actions); user mode OFF/WARN/BLOCK;
+  profile override hardens/disables; engine authoritative; binary untouched.
+- **Server/UI**: sync (retry ×2 on retryable, health), listing APIs (60-day cap,
+  pagination), detail + revisions API, `/api/cron/calendar-sync` (CRON_SECRET —
+  honest no-op sync without a provider + approaching-event notifications w/ impact,
+  currency filters, quiet hours, per-user+event dedupe), `/app/forex-calendar` page
+  (views/filters/detail/history + Import & manual + settings tabs, source ALWAYS
+  labeled, stale shown stale), planner live news panel + frozen snapshots.
+- **Tests**: 62 new (`tests/calendar/` — engine matrix, mapping, CSV+DST, mock
+  provider reliability, integration: import/dedupe/revisions/cancel/health, settings
+  ownership, engine BLOCK/WARN/OFF, snapshot preservation, sweep filters). Full suite
+  **90 files / 1687 tests, exit 0**. 4 pre-existing assertions updated for the new
+  honest news disclosure (no calendar data → ALLOW_WITH_WARNING, never silent ALLOW).
+  Typecheck 0; lint 0 errors (1 pre-existing warning); build exit 0.
+- **Known limitations**: no live provider data in this environment (labeled CSV/manual;
+  setup doc for later); notifications are time-based (no price triggers); demo DB
+  starts with an empty calendar → decisions show the SYNC_CALENDAR disclosure until
+  data is imported (by design). **Phase 9 NOT started** — awaiting instruction.

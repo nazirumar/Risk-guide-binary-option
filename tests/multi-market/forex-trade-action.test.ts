@@ -305,9 +305,11 @@ d("Multi-market integration — accounts + trades + isolation", () => {
     expect(decision.ok).toBe(true);
     if (!decision.ok) return;
     expect(decision.decision.allowed).toBe(true);
-    expect(decision.decision.severity).toBe("OK");
-    expect(decision.decision.reasonCodes).toEqual([]);
-    expect(decision.decision.recommendedAction).toBe("PROCEED");
+    // Phase 8 §7: a news-related disclosure is always present (calendar
+    // unavailable OR a real event warning) — WARN severity, never a block.
+    expect(decision.decision.severity).toBe("WARN");
+    expect(decision.decision.reasonCodes.some((c) => c.startsWith("NEWS_"))).toBe(true);
+    expect(decision.decision.recommendedAction).toBe("POSTPONE_ENTRY"); // §8 ACTION_BY_CODE
     expect(decision.decision.remainingRiskBudget.currency).toBe("USD");
     // Budget is computed from the forex profile: maxTradesPerDay − trades
     // OPENED today (frequency limiting counts open positions too — Phase 4).

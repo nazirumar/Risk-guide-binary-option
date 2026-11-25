@@ -187,7 +187,9 @@ d("forex planner — integration", () => {
     const plan = await client.tradePlan.findFirstOrThrow({ where: { userId: userA } });
     const res = await validatePlanAction(plan.id);
     expect(res.ok).toBe(true);
-    expect(res.riskOutcome).toBe("ALLOW");
+    // Phase 8 §7: no calendar synced → ALLOW_WITH_WARNING (news disclosure),
+    // which still approves the plan (allowed=true → READY).
+    expect(res.riskOutcome).toBe("ALLOW_WITH_WARNING");
     const updated = await client.tradePlan.findUniqueOrThrow({ where: { id: plan.id } });
     expect(updated.status).toBe("READY");
     expect(updated.riskDecision).toBeTruthy();
@@ -235,12 +237,15 @@ d("forex planner — integration", () => {
       requireStopLoss: true,
     });
     const res = await validatePlanAction(plan.id);
-    expect(res.riskOutcome).toBe("ALLOW");
+    expect(res.riskOutcome).toBe("ALLOW_WITH_WARNING"); // Phase 8 §7 news disclosure; still allowed
     const ready = await client.tradePlan.findUniqueOrThrow({ where: { id: plan.id } });
     expect(ready.status).toBe("READY");
-    // requireStopLoss is on and the plan HAS an SL — no missing-stop rule.
-    const decision = ready.riskDecision as { violatedRules?: { code: string }[] };
-    expect(decision.violatedRules ?? []).toHaveLength(0);
+    // requireStopLoss is on and the plan HAS an SL — no missing-stop rule and
+    // NO BLOCK-action risk rule fired; the only violation may be the Phase 8
+    // WARN-action news disclosure (§7/§8).
+    const decision = ready.riskDecision as { violatedRules?: { code: string; action: string }[] };
+    expect((decision.violatedRules ?? []).every((r) => r.action !== "BLOCK")).toBe(true);
+    expect((decision.violatedRules ?? []).every((r) => r.code.startsWith("NEWS_"))).toBe(true);
   });
 
   it("blocks plans without a stop-loss when the profile requires one (§17)", async () => {

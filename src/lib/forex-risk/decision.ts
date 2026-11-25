@@ -177,6 +177,9 @@ export const ACTION_BY_CODE: Partial<Record<ForexRiskRuleCode, string>> = {
   ACCOUNT_NOT_FOUND: "REVIEW_ACCOUNT",
   ACCOUNT_DISABLED: "REVIEW_ACCOUNT",
   MARKET_NOT_ALLOWED: "REVIEW_ACCOUNT",
+  // Phase 8 (§8) — news-risk rules.
+  NEWS_BLACKOUT: "POSTPONE_ENTRY",
+  NEWS_CALENDAR_UNAVAILABLE: "SYNC_CALENDAR",
 };
 
 /**

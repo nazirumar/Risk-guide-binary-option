@@ -26,6 +26,7 @@ import {
   type TradePlanStatus,
   type ChecklistResultSnapshot,
 } from "@/lib/forex-planner";
+import { buildPlanNewsSnapshot } from "@/server/actions/forex-calendar";
 import {
   computePlanCalcSnapshot,
   calcSnapshotColumns,
@@ -234,6 +235,8 @@ export async function createTradePlanAction(
 
   const checklist = template ? buildSnapshot(template, d.checkedItemIds ?? []) : null;
   const calcColumns = calcSnapshotColumns(calc.calc);
+  // §9: news-risk snapshot AT THE PLANNED ENTRY TIME — frozen at save.
+  const news = await buildPlanNewsSnapshot(userId, symbol, d.plannedEntryTime ?? null);
 
   const plan = await db.tradePlan.create({
     data: {
@@ -287,6 +290,8 @@ export async function createTradePlanAction(
       notes: d.notes ?? null,
       checklistResults: checklist ? JSON.parse(JSON.stringify(checklist)) : undefined,
       checklistTemplateId: template?.id ?? null,
+      newsRiskSnapshot: news.snapshot,
+      newsEvaluatedAt: new Date(news.evaluatedAt),
       status: "DRAFT",
       statusReason: "Created as a draft.",
     },
@@ -370,6 +375,7 @@ export async function updateTradePlanAction(
   const calcColumns = calcSnapshotColumns(calc.calc);
 
   const checklist = template ? buildSnapshot(template, d.checkedItemIds ?? []) : null;
+  const news = await buildPlanNewsSnapshot(userId, symbol, d.plannedEntryTime ?? null);
 
   await db.$transaction(async (tx) => {
     await tx.tradePlanTarget.deleteMany({ where: { planId: plan.id } });
@@ -425,6 +431,8 @@ export async function updateTradePlanAction(
         notes: d.notes ?? null,
         checklistResults: checklist ? JSON.parse(JSON.stringify(checklist)) : undefined,
         checklistTemplateId: template?.id ?? null,
+        newsRiskSnapshot: news.snapshot,
+        newsEvaluatedAt: new Date(news.evaluatedAt),
         statusReason: "Draft updated.",
       },
     });
@@ -1226,6 +1234,8 @@ export interface PlanDetailView {
     slippagePips: string | null;
     matchedMt5PositionId: string | null;
   };
+  newsRiskSnapshot: Record<string, unknown> | null;
+  newsEvaluatedAt: string | null;
   journalTradeId: string | null;
   history: { fromStatus: string | null; toStatus: string; reason: string | null; at: string }[];
   matchCandidates: {
@@ -1315,6 +1325,8 @@ export async function getPlanDetailAction(
         slippagePips: plan.slippagePips?.toString() ?? null,
         matchedMt5PositionId: plan.matchedMt5PositionId,
       },
+      newsRiskSnapshot: (plan.newsRiskSnapshot as Record<string, unknown> | null) ?? null,
+      newsEvaluatedAt: plan.newsEvaluatedAt?.toISOString() ?? null,
       journalTradeId: plan.journalTradeId,
       history: plan.statusHistory.map((h) => ({
         fromStatus: h.fromStatus,

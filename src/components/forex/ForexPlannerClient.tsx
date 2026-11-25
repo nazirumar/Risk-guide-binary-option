@@ -38,6 +38,41 @@ import {
   getPlanDetailAction,
   type PlanDetailView,
 } from "@/server/actions/forex-planner";
+import { previewPlanNewsAction } from "@/server/actions/forex-calendar";
+
+interface NewsPreview {
+  ok: boolean;
+  symbol?: string;
+  relevance?: { known: boolean; currencies: string[]; rationale: string };
+  decision?: {
+    outcome: string;
+    severity: string;
+    blackoutStatus: string;
+    recommendedAction: string;
+    evaluatedAt: string;
+    dataFreshness: {
+      available: boolean;
+      lastSuccessAt: string | null;
+      ageHours: number | null;
+      stale: boolean;
+    };
+    reasons: {
+      code: string;
+      severity: string;
+      message: string;
+      currency?: string;
+      minutesDelta?: number;
+    }[];
+    relevantEvents: {
+      id: string;
+      eventName: string;
+      currency: string;
+      impact: string;
+      status: string;
+      scheduledAt: string;
+    }[];
+  };
+}
 import type {
   PlannerDashboard,
   ChecklistTemplateView,
@@ -129,6 +164,7 @@ export function ForexPlannerClient({
   // Live data + server-computed previews.
   const [quote, setQuote] = useState<PlannerQuoteView | null>(null);
   const [preview, setPreview] = useState<PlannerCalcPreview | null>(null);
+  const [newsPreview, setNewsPreview] = useState<NewsPreview | null>(null);
   const [detail, setDetail] = useState<PlanDetailView | null>(null);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   // Execution form (§12).
@@ -209,6 +245,22 @@ export function ForexPlannerClient({
     fixedCash,
     riskBasis,
   ]);
+
+  // ── news preview at the planned entry time (§9, debounced) ──
+  useEffect(() => {
+    if (!symbolInput.trim()) {
+      setNewsPreview(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const res = await previewPlanNewsAction({
+        symbol: symbolInput.trim(),
+        plannedEntryTime: plannedEntryTime ? new Date(plannedEntryTime).toISOString() : null,
+      });
+      setNewsPreview(res.ok ? (res as NewsPreview) : null);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [symbolInput, plannedEntryTime]);
 
   const assembleInput = useCallback(
     () => ({
@@ -984,6 +1036,22 @@ export function ForexPlannerClient({
                 {detail && <ValidationPanel detail={detail} />}
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">
+                  News risk at planned entry (economic calendar)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {!newsPreview && (
+                  <p className="text-muted-foreground">
+                    Enter an instrument — relevant calendar events appear here.
+                  </p>
+                )}
+                {newsPreview?.decision && <NewsRiskPanel preview={newsPreview} />}
+              </CardContent>
+            </Card>
           </div>
         </div>
       )}
@@ -1177,6 +1245,92 @@ function RiskRewardVisual({
       </div>
     </div>
   );
+}
+
+function NewsOutcomeBadge({ outcome }: { outcome: string }) {
+  const tone =
+    outcome === "ALLOW"
+      ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700"
+      : outcome === "ALLOW_WITH_WARNING"
+        ? "border-amber-600/40 bg-amber-600/10 text-amber-700"
+        : outcome === "BLOCK"
+          ? "border-red-600/40 bg-red-600/10 text-red-700"
+          : "border-border bg-muted text-muted-foreground";
+  return <span className={`rounded border px-2 py-0.5 text-xs font-bold ${tone}`}>{outcome}</span>;
+}
+
+/** §9 — planner news panel: next relevant events + decision + disclosure. */
+function NewsRiskPanel({
+  preview,
+  snapshot,
+}: {
+  preview?: NewsPreview;
+  snapshot?: Record<string, unknown> | null;
+}) {
+  const decision = preview?.decision ?? (snapshot as NewsPreview["decision"] | null);
+  const relevance = preview?.relevance ?? null;
+  if (!decision) return <p className="text-muted-foreground">No news evaluation recorded.</p>;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <NewsOutcomeBadge outcome={decision.outcome} />
+        <span className="text-xs text-muted-foreground">
+          severity {decision.severity} · blackout {decision.blackoutStatus} · at{" "}
+          {decision.evaluatedAt.slice(0, 16).replace("T", " ")}Z
+        </span>
+      </div>
+      {relevance && (
+        <p className="text-xs text-muted-foreground">
+          Mapped currencies: {relevance.currencies.join(", ") || "—"} — {relevance.rationale}
+          {!relevance.known && " (relevance could NOT be determined)"}
+        </p>
+      )}
+      {decision.reasons.length > 0 && (
+        <ul className="list-disc space-y-1 pl-4 text-xs">
+          {decision.reasons.map((r, i) => (
+            <li key={i}>
+              <b>{r.code}</b>: {r.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      {decision.relevantEvents.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Relevant events
+          </p>
+          <ul className="space-y-0.5 pt-1 text-xs">
+            {decision.relevantEvents.map((e) => (
+              <li key={e.id}>
+                {e.impact} · {e.eventName} ({e.currency}) · {e.status} ·{" "}
+                {localTimeShort(e.scheduledAt)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Data freshness:{" "}
+        {decision.dataFreshness.available
+          ? `last sync ${decision.dataFreshness.lastSuccessAt?.slice(0, 16).replace("T", " ")}Z${decision.dataFreshness.stale ? " (STALE)" : ""}`
+          : "NO calendar data ever synchronized"}
+      </p>
+      <p className="text-xs">{decision.recommendedAction}</p>
+      <p className="text-xs text-muted-foreground">
+        Decision support only — the calendar never predicts market direction.
+      </p>
+    </div>
+  );
+}
+
+function localTimeShort(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(
+      new Date(iso),
+    );
+  } catch {
+    return iso;
+  }
 }
 
 function ValidationPanel({ detail }: { detail: PlanDetailView }) {

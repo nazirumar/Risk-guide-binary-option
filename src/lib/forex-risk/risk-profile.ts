@@ -46,6 +46,10 @@ export const FOREX_RISK_RULE_CODES = [
   "CORRELATION_CONCENTRATION",
   "LOSS_STREAK",
   "TRADE_FREQUENCY_LIMIT",
+  // Phase 8 — economic-calendar news risk (§8): the user's news settings
+  // decide WARN vs BLOCK vs OFF; the profile override can harden or disable.
+  "NEWS_BLACKOUT",
+  "NEWS_CALENDAR_UNAVAILABLE",
 ] as const;
 
 export type ForexRiskRuleCode = (typeof FOREX_RISK_RULE_CODES)[number];
