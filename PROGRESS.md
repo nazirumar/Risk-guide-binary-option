@@ -1924,3 +1924,35 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   claimed); polling not push; portfolio risk attribution proportional;
   UTC-day baselines; browser notifications not wired.
   **Phase 11 NOT started** — awaiting instruction.
+
+## Phase 11 — Forex Backtesting & Strategy Performance Lab ✅ (2026-11-26)
+
+- **Gate**: prior phases verified; baseline **96 files / 1780 tests, exit 0**;
+  Phase 3 sizing/spec, Phase 6 Mt5Candle, Phase 8 calendar, recharts verified.
+- **Schema (additive, both DBs)**: BacktestDataset (provenance + quality report
+  - checksum dedupe), BacktestCandle (uniform UTC OHLCV store), BacktestRun
+    (IMMUTABLE config snapshot), BacktestTrade (full cost breakdown),
+    BacktestEquityPoint (sampled curve), BacktestOptimizationJob (bounded grid).
+- **Pure engine** `src/lib/backtesting/`: data quality (weekend-tolerant gap
+  detection, completeness), CSV parser (8MB/150k caps, row-level errors),
+  indicators + ICT/SMC blocks (confirmed swings, BOS/MSS, sweeps, FVG, order
+  blocks, premium/discount), 5 deterministic built-in strategies, chronological
+  simulator (next-bar fills, NO look-ahead — probe-tested, conservative SL-first
+  ambiguous intrabar policy, spread/slippage/commission/swap models with
+  disclosed assumptions, Phase 3 sizing with floor-down grid, risk gates with
+  recorded skips, drawdown halt), analytics (null-for-undefined metrics,
+  Sharpe/Sortino ≥10 daily obs, breakdowns, sample-size warnings).
+- **Server**: datasets (CSV two-step import + MT5 copy), run orchestration
+  (frozen snapshots, server-side metrics only), replay (only candles ≤ index
+  leave the server), comparison (fairness warnings), optimization (≤120 combos,
+  chunked 40s budget, cancellable, IS/OOS split, stability flags).
+- **UI**: /app/forex-backtesting (data center, builder, results/[runId] with
+  recharts + trade table + CSV export, replay/[datasetId], history, compare,
+  optimization) + nav item.
+- **Tests**: 58 new (data 12, simulation 18, strategies/optimization 16,
+  integration 12) — full suite **100 files / 1838 tests, exit 0**, zero
+  regressions; typecheck 0; lint 0; build 0.
+- **Limitations**: no live broker validation (fixtures only); spread/slippage/
+  swap are estimates; single-position built-ins; IS/OOS is one split
+  (walk-forward = sliding jobs); UTC sessions only.
+  **Phase 12 NOT started** — awaiting instruction.
