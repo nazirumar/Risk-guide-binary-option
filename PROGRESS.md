@@ -2066,3 +2066,48 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   ≤12-combo training grids, no portfolio-level walk-forward yet, chunk jobs
   client-driven (resume idempotent), JSON/print report export.
   **Phase 15 NOT started** — awaiting instruction.
+
+## Phase 15 — Advanced Trading Journal, Behavioral Analytics & Performance Coaching ✅ (2026-11-26)
+
+- **Gate**: baseline **106 files / 1966 tests, exit 0**; reused (verified in
+  source, not assumed): Phase 5 Trade/ForexTradeDetail/TradeAttachment spine,
+  Phase 7 TradePlan, Phase 6 MT5 tables (native journalTradeId mapping +
+  (userId, source, externalId) idempotency), Phase 3 RiskProfile
+  (authoritative), AIProvider (Groq | null).
+- **Pure engines** `src/lib/journal/`: plan-vs-actual (objective field-by-field
+  deviations + adherence score; intent NEVER inferred) · behavioral tracker
+  vocabulary + analytics (sample-gated ≥5/group; streak buckets; standalone
+  logs excluded; correlation≠causation disclaimer) · mistake taxonomy (22
+  canonical + custom; AUTO rules on explicit evidence with persisted evidence
+  strings vs MANUAL — never conflated) · execution quality (transparent 8-factor
+  deduction → EXCELLENT…POOR/INSUFFICIENT_DATA; profitability is NOT a factor —
+  losing-but-disciplined can be EXCELLENT) · advanced analytics (empty/small-
+  sample safe; breakdowns by 9 dimensions; R distribution; mixed-currency
+  equity REFUSED) · coaching (8 evidence-gated insight families; every insight:
+  title/explanation/metrics/sample/period/evidence/action/limitations; AI
+  narration over verified stats with deterministic fallback).
+- **Schema (additive, both DBs)**: JournalTradeReview (unique/trade, drafts) ·
+  JournalBehaviorLog (private/optional) · JournalMistake (AUTO/MANUAL) ·
+  JournalTradeCorrection (before/after audit — originals never overwritten) ·
+  ExecutionQualitySnapshot · TradingReviewRecord (DAILY/WEEKLY/MONTHLY) ·
+  ReviewTemplate · TradingRulebook (+immutable versions) · BehavioralInsight.
+- **Server** `src/server/actions/journal15.ts`: overview, trade detail (plan
+  comparison join to Phase 7 TradePlan), review save (drafts), behavior logs,
+  mistakes (manual + auto-detect), execution classify (persists snapshot +
+  feeds auto-detection), analytics + behavioral analytics, period reviews +
+  templates, rulebook (versioned, advisory-vs-authoritative banner),
+  coaching (deterministic persisted + AI narrative w/ fallback),
+  weekly/monthly reports, MT5 reconciliation (read-only on journalTradeId;
+  idempotent import of missing closed deals; manual records untouched).
+- **UI**: /app/forex-journal hub (extended) + review/[tradeId] · analytics ·
+  behavior · daily-review · weekly-report · monthly-report · rulebook · coach.
+- **Tests**: 46 new (33 pure + 13 integration incl. draft→complete review flow,
+  AUTO/MANUAL mistakes, rulebook v2 versioning, coaching AI-absent fallback
+  persisted, MT5 no-accounts path, foreign-user denial matrix) — full suite
+  **108 files / 2012 tests, exit 0**, zero regressions; typecheck 0; lint 0
+  errors; build 0; smoke 200 on all 8 new routes.
+- **Limitations**: auto-detection limited to recorded objective evidence;
+  spread baseline needs instrument specs; multi-currency equity combination
+  refused (no silent FX conversion); AI needs GROQ_API_KEY (else deterministic,
+  labeled); report export = print/JSON; MT5 import needs account mapping.
+  **Phase 16 NOT started** — awaiting instruction.

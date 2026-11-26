@@ -107,6 +107,37 @@ export default async function ForexJournalPage({
           quality stay separate.
         </p>
       </div>
+      {/* Phase 15 — advanced journal hub (§19). */}
+      <nav
+        aria-label="Advanced journal"
+        className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm"
+      >
+        <span className="font-semibold text-muted-foreground">Phase 15 · Advanced:</span>
+        <a className="text-primary underline" href="/app/forex-journal/analytics">
+          Analytics
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/behavior">
+          Behavior
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/daily-review">
+          Daily/Weekly/Monthly review
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/weekly-report">
+          Weekly report
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/monthly-report">
+          Monthly report
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/rulebook">
+          Rulebook
+        </a>
+        <a className="text-primary underline" href="/app/forex-journal/coach">
+          Coach
+        </a>
+        <a className="text-primary underline" href="/app/mt5">
+          MT5 sync &amp; reconciliation
+        </a>
+      </nav>
       <ForexJournalClient
         accounts={accounts}
         strategies={strategies}

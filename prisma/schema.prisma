@@ -357,6 +357,16 @@ model User {
   builderStrategies      BuilderStrategy[] // Phase 13 (strategy builder)
   portfolios             StrategyPortfolio[] // Phase 14 (portfolio lab)
   portfolioJobs          PortfolioJob[] // Phase 14 (background jobs)
+  // Phase 15 (advanced journal & coaching)
+  journalReviews         JournalTradeReview[]
+  journalBehaviorLogs    JournalBehaviorLog[]
+  journalMistakes        JournalMistake[]
+  journalCorrections     JournalTradeCorrection[]
+  executionQualitySnapshots ExecutionQualitySnapshot[]
+  tradingReviewRecords   TradingReviewRecord[]
+  reviewTemplates        ReviewTemplate[]
+  tradingRulebook        TradingRulebook?
+  behavioralInsights     BehavioralInsight[]
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -638,6 +648,12 @@ model Trade {
   forexDetail          ForexTradeDetail?
   forexCloseExecutions ForexCloseExecution[] // Phase 5 (forex journal)
   tradeAttachments     TradeAttachment[] // Phase 5 (forex journal)
+  journalReview        JournalTradeReview? // Phase 15 (one review per trade)
+  journalBehaviorLogs  JournalBehaviorLog[] // Phase 15 (behavioral records)
+  journalMistakes      JournalMistake[] // Phase 15 (mistake classification)
+  journalCorrections   JournalTradeCorrection[] // Phase 15 (correction audit)
+  executionQualitySnapshot ExecutionQualitySnapshot? // Phase 15
+
 
   @@unique([userId, source, externalId])
   @@index([userId, openedAt])
@@ -3277,4 +3293,221 @@ model RobustnessReport {
   createdAt      DateTime @default(now())
 
   @@index([userId, scopeId])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 15 — Advanced Trading Journal, Behavioral Analytics & Coaching.
+// STRICTLY ADDITIVE. Reuses the Phase 5 journal spine (Trade/ForexTradeDetail/
+// TradeAttachment), Phase 7 TradePlan and Phase 6 MT5 sync. Behavioral and
+// emotional records are OPTIONAL and PRIVATE (§5/§20) — never used for
+// leaderboards or sharing.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// §3 — structured trade-review workspace (one per forex trade; drafts allowed).
+model JournalTradeReview {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId      String
+  trade        Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  /// DRAFT | COMPLETED — save drafts, finish later (§3).
+  status       String   @default("DRAFT")
+  /// 10-question workflow answers (§3): marketCondition, tradeIdea,
+  /// setupMetStrategy, entryCorrect, stopRespected, targetFollowed,
+  /// partialsHandled, deviatedFromPlan, improvements, lessonRetained.
+  answers      Json
+  reviewNotes  String?  @db.Text
+  /// 0-100 self-assessed discipline for THIS review (informational).
+  disciplineScore Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tradeId])
+  @@index([userId, status])
+}
+
+/// §5 — optional behavioral record (emotional state / motivation / discipline
+/// questions). Linked to a trade when available; standalone entries allowed.
+model JournalBehaviorLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId          String?
+  trade            Trade?   @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  /// BEFORE_TRADE | AFTER_TRADE | STANDALONE.
+  timing           String   @default("AFTER_TRADE")
+  /// Phase 15 vocabulary (10 states — separate from the legacy Trade.emotion).
+  emotionalState   String?
+  motivation       String?
+  /// Partial record of the 7 discipline questions → boolean|"UNSURE".
+  disciplineAnswers Json    @default("{}")
+  tags             String[] @default([])
+  notes            String?  @db.Text
+  /// Day bucket (user timezone) for daily aggregation.
+  day              String
+  createdAt        DateTime @default(now())
+
+  @@index([userId, day])
+  @@index([userId, tradeId])
+}
+
+/// §7 — mistake classification. source AUTO (rule-detected, evidence recorded)
+/// vs MANUAL (trader-declared) — never conflated (§7).
+model JournalMistake {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId   String?
+  trade     Trade?   @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  /// Canonical MISTAKE_TYPES key or custom category label (§7 custom allowed).
+  type      String
+  /// RISK | ENTRY | EXIT | DISCIPLINE | CUSTOM
+  category  String
+  source    String   @default("MANUAL")
+  evidence  String   @default("")
+  notes     String   @default("")
+  day       String
+  createdAt DateTime @default(now())
+
+  @@index([userId, type])
+  @@index([userId, day])
+}
+
+/// §2 — audit trail for trade corrections. Original execution records are
+/// NEVER overwritten silently: every correction stores before/after diffs.
+model JournalTradeCorrection {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId       String
+  trade         Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  changedFields String[]
+  before        Json
+  after         Json
+  note          String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([userId, tradeId])
+}
+
+/// §8 — persisted execution-quality classification per trade.
+model ExecutionQualitySnapshot {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId        String   @unique
+  trade          Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  /// EXCELLENT | GOOD | ACCEPTABLE | POOR | INSUFFICIENT_DATA.
+  classification String
+  score          Int
+  factors        Json
+  note           String
+  createdAt      DateTime @default(now())
+
+  @@index([userId, classification])
+}
+
+/// §11 — daily / weekly / monthly review records (one table, kind-discriminated).
+model TradingReviewRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// DAILY | WEEKLY | MONTHLY.
+  kind        String   @default("DAILY")
+  periodStart String
+  periodEnd   String
+  /// DRAFT | COMPLETED.
+  status      String   @default("DRAFT")
+  /// Pre-market section (§11): bias, levels, instruments, events, sessions,
+  /// maxDailyRisk, maxTrades, strategyFocus, readiness.
+  preMarket   Json?
+  /// End-of-period section (§11): plansFollowed, mistakes, bestDecision,
+  /// worstDecision, lessons, riskCompliance, assessment.
+  endReview   Json?
+  templateId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, kind, periodStart])
+  @@index([userId, kind])
+}
+
+/// §11 — reusable review templates.
+model ReviewTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// DAILY | WEEKLY | MONTHLY | TRADE.
+  kind      String   @default("DAILY")
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, kind])
+}
+
+/// §12 — personal trading rulebook (behavioral reminders + links to risk
+/// controls). HARD RISK CONTROLS REMAIN IN RiskProfile (authoritative §12).
+model TradingRulebook {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentVersion Int      @default(1)
+  /// Behavioral/reminder rules (NOT authoritative):
+  maxRiskPerTrade   Float?
+  maxDailyLoss      Float?
+  maxTradesPerDay   Int?
+  preferredSessions String[] @default([])
+  restrictedPeriods Json?
+  minRR             Float?
+  requireConfirmation  Boolean @default(false)
+  requireHtfAlignment  Boolean @default(false)
+  requireStopLoss      Boolean @default(true)
+  requireJournalReview Boolean @default(false)
+  /// Provenance: which RiskProfile fields mirror these (read-only links).
+  linkedRiskProfileId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  versions      TradingRulebookVersion[]
+
+  @@index([userId])
+}
+
+/// Immutable rulebook snapshots (§18 audit).
+model TradingRulebookVersion {
+  id            String   @id @default(cuid())
+  rulebookId    String
+  rulebook      TradingRulebook @relation(fields: [rulebookId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  snapshot      Json
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@unique([rulebookId, versionNumber])
+}
+
+/// §13/§14 — persisted coaching insights (deterministic engine is the source
+/// of truth; AI narratives stored separately with aiUsed + provider label).
+model BehavioralInsight {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// DETERMINISTIC | AI_NARRATIVE.
+  kind            String   @default("DETERMINISTIC")
+  title           String
+  explanation     String   @db.Text
+  metrics         Json
+  sampleSize      Int
+  periodStart     String
+  periodEnd       String
+  /// SUGGESTIVE | MODERATE | STRONG.
+  evidence        String   @default("SUGGESTIVE")
+  suggestedAction String
+  limitations     String
+  /// For AI_NARRATIVE rows.
+  aiUsed          Boolean  @default(false)
+  provider        String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
