@@ -2111,3 +2111,47 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   refused (no silent FX conversion); AI needs GROQ_API_KEY (else deterministic,
   labeled); report export = print/JSON; MT5 import needs account mapping.
   **Phase 16 NOT started** — awaiting instruction.
+
+## Phase 16 — Advanced Market Data Infrastructure & Multi-Provider Price Intelligence ✅ (2026-11-26)
+
+- **Gate**: baseline **108 files / 2012 tests, exit 0**; verified in source:
+  Phase 6 MT5 tables (read-only, UTC, broker specs), Phase 26 provider layer
+  (Deriv public-WS verified 2026-10-29, TwelveData 8/min·800/day,
+  `getMarketProvider()`), market-hours, worker pipeline.
+- **Pure engines** `src/lib/market-data/`: instrument registry (11 canonical,
+  explicit suffix stripping EURUSDm/.a/.pro, NO fuzzy mapping, spec-evidence
+  validation) · timeframe registry (18 tfs, native flags; OHLCV aggregation
+  rules correct + forming candle skipped → no future leak) · quality engine
+  (price/timestamp/continuity/statistical; closure gaps accepted when
+  declared; every rejection reasoned; 6-class output) · freshness engine
+  (timeframe-aware LIVE/FRESH/DELAYED/STALE/DISCONNECTED/UNKNOWN +
+  `isUsableForRisk` downstream guard) · divergence (instrument-aware pip
+  tolerances + skew; within-tolerance = normal, tested) · failover (5
+  policies; capability+freshness gates; evidence recorded; unsafe switch
+  refused) · cache policies (timeframe-aware TTL; FRESH/STALE/EXPIRED with
+  age surfaced) · CSV provider (bounded 20MB/500k, UTC ISO/MT5-dot/epoch
+  parsing, duplicate/gap/OHLC validation, malicious input inert+blocked) ·
+  unified `MarketDataService` (WORKER live mode / WEB store+cache mode —
+  web never constructs providers; §8 metadata envelopes with
+  stalenessWarning).
+- **Schema (additive, both DBs)**: ProviderRegistry (no secrets — env names +
+  presence) · ProviderHealth + ProviderHealthEvent · SymbolMapping ·
+  MarketCandle (unique (canonical,tf,provider,time) → idempotent) ·
+  CsvImportBatch · MarketDataAlert.
+- **Adapters**: MT5 (Phase 6 tables read-only) · Deriv/TwelveData (wrap
+  verified Phase 26 classes, worker-only construction) · CSV.
+- **Worker**: ONE additive hook — backfill mirrors validated candles into
+  MarketCandle + records provider health/disconnect alerts; old pipeline
+  untouched.
+- **Actions + UI** `/app/forex-market-data`: overview/providers (capability
+  cards, credential presence only, test connection)/instruments (specs +
+  mappings)/history (ranges + CSV export)/alerts/import (preview→commit);
+  registry settings drop unsupported symbols/timeframes at save.
+- **Tests**: 44 new (35 pure + 9 integration) — **full suite 110 files /
+  2056 tests, exit 0, zero regressions**; typecheck 0; lint 0 errors;
+  build 0; smoke login 302 + `/app/forex-market-data` 200 + heatmap 200.
+- **Limitations**: no browser-facing streaming yet (polled store + labels);
+  UTC-only D1/W1 buckets; divergence needs ≥2 live sources (honest
+  incomparable otherwise); TwelveData probe costs 1 request; MT5 adapter
+  limited to broker spec table symbols. **Phase 17 NOT started** — awaiting
+  instruction.

@@ -17,6 +17,10 @@ import {
 } from "../../src/lib/market/condition-alerts";
 import { DEFAULT_PREFS, type NotificationPrefs } from "../../src/server/lib/notification-types";
 import { isNewsAgentEnabled, NEWS_AGENT_INTERVAL_MS, runNewsAgent } from "./news-agent";
+import {
+  persistCandlesForWorker,
+  recordProviderHealthForWorker,
+} from "../../src/lib/market-data/worker-persistence";
 
 const prisma = new PrismaClient();
 
@@ -135,6 +139,24 @@ async function backfill(provider: MarketDataProvider) {
           }
         }
         console.log(`Backfilled ${inst.symbol} ${granularity}: ${inserted} candles`);
+        // Phase 16 — mirror into the unified MarketCandle store (additive; never breaks Phase 26-30).
+        try {
+          const persisted = await persistCandlesForWorker(
+            prisma,
+            provider.name.toLowerCase(),
+            inst.symbol,
+            granularity,
+            candles,
+          );
+          if (persisted.warnings.length > 0)
+            console.warn(`[md16] ${inst.symbol} ${granularity}: ${persisted.warnings.join("; ")}`);
+        } catch (e: any) {
+          console.warn(
+            `[md16] unified persist failed for ${inst.symbol} ${granularity}:`,
+            e?.message,
+          );
+        }
+        await recordProviderHealthForWorker(prisma, provider.name.toLowerCase(), true, null, null);
         await updateStatus(provider);
       } catch (e: any) {
         console.error(`Backfill error for ${inst.symbol} ${granularity}:`, e?.message);

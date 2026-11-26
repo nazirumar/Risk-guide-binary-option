@@ -367,6 +367,9 @@ model User {
   reviewTemplates        ReviewTemplate[]
   tradingRulebook        TradingRulebook?
   behavioralInsights     BehavioralInsight[]
+  // Phase 16 (market data infrastructure)
+  symbolMappings         SymbolMapping[]
+  csvImportBatches       CsvImportBatch[]
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -3510,4 +3513,161 @@ model BehavioralInsight {
   createdAt       DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 16 — Market Data Infrastructure. STRICTLY ADDITIVE. Reuses Phase 6
+// MT5 tables (read-only) and the verified Phase 26 provider classes (worker
+// only). Secrets are NEVER stored here: providers reference env var NAMES.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// §4 — configurable provider registry (per-user preferences, global defaults).
+model ProviderRegistry {
+  id              String   @id @default(cuid())
+  userId          String?
+  /// mt5 | deriv | twelvedata | csv (descriptors in src/lib/market-data/service.ts)
+  providerId      String
+  enabled         Boolean  @default(false)
+  priority        Int      @default(5)
+  /// Failover policy (§13): PRIMARY_ONLY | PRIMARY_WITH_FALLBACK | AUTOMATIC |
+  /// USER_SELECTED | HISTORICAL_PRIORITY.
+  failoverPolicy  String?
+  /// Provider-compliant polling interval for non-streaming providers (§9), ms.
+  pollingMs       Int?
+  symbols         String[] @default([])
+  timeframes      String[] @default([])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, providerId])
+  @@index([providerId])
+}
+
+/// §3 — provider health snapshots (worker records; UI reads).
+model ProviderHealth {
+  id            String    @id @default(cuid())
+  providerId    String    @unique
+  connected     Boolean   @default(false)
+  lastSuccessAt DateTime?
+  lastErrorAt   DateTime?
+  lastError     String?
+  latencyMs     Int?
+  requestsToday Int       @default(0)
+  updatedAt     DateTime  @updatedAt
+
+  @@index([providerId])
+}
+
+/// §3 — health event log (failovers, disconnects, errors) for audit + alerts.
+model ProviderHealthEvent {
+  id         String   @id @default(cuid())
+  providerId String
+  /// CONNECTED | DISCONNECTED | ERROR | FAILOVER | RECOVERED | RATE_LIMITED
+  kind       String
+  message    String
+  /// Optional related provider (failover target / source).
+  relatedProviderId String?
+  createdAt  DateTime @default(now())
+
+  @@index([providerId, createdAt])
+}
+
+/// §6 — validated symbol mappings (canonical ↔ provider/broker symbols).
+model SymbolMapping {
+  id               String   @id @default(cuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  providerId       String
+  broker           String?
+  canonical        String
+  providerSymbol   String
+  /// EXACT | SUFFIX_STRIPPED | MANUAL — never fuzzy (§6).
+  mappingStatus    String   @default("EXACT")
+  /// VALIDATED | NEEDS_REVIEW | INVALID (spec evidence, §6).
+  validationStatus String   @default("NEEDS_REVIEW")
+  validationReason String?
+  digits           Int?
+  pointSize        Decimal? @db.Decimal(12, 8)
+  tickSize         Decimal? @db.Decimal(12, 8)
+  tickValue        Decimal? @db.Decimal(18, 8)
+  pipSize          Float?
+  contractSize     Float?
+  /// ACTIVE | INACTIVE | UNKNOWN
+  tradingStatus    String   @default("UNKNOWN")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([providerId, providerSymbol])
+  @@index([canonical])
+}
+
+/// §10 — unified historical candle store (all providers, validated).
+model MarketCandle {
+  id         String   @id @default(cuid())
+  canonical  String
+  timeframe  String
+  time       DateTime
+  open       Decimal  @db.Decimal(18, 8)
+  high       Decimal  @db.Decimal(18, 8)
+  low        Decimal  @db.Decimal(18, 8)
+  close      Decimal  @db.Decimal(18, 8)
+  volume     Float?
+  /// TICK | REAL | NONE (documented volume type, §7/§10).
+  volumeType String   @default("TICK")
+  spread     Int?
+  provider   String
+  sourceSymbol String
+  /// VALID | VALID_WITH_WARNINGS | INVALID | INCOMPLETE (validation at ingest).
+  validationStatus String @default("VALID")
+  batchId    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([canonical, timeframe, provider, time])
+  @@index([canonical, timeframe, time])
+  @@index([batchId])
+}
+
+/// §5C — CSV import batches (preview → validate → commit).
+model CsvImportBatch {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canonical     String
+  timeframe     String
+  provider      String   @default("csv")
+  /// PENDING | COMMITTED | FAILED
+  status        String   @default("PENDING")
+  rowCount      Int      @default(0)
+  importedCount Int      @default(0)
+  duplicateCount Int     @default(0)
+  rejectedCount Int      @default(0)
+  fileName      String?
+  fileSizeBytes Int?
+  blockers      Json?
+  /// Date range imported (UTC).
+  rangeStart    DateTime?
+  rangeEnd      DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([canonical, timeframe])
+}
+
+/// §16 — market data alerts surfaced in the health center.
+model MarketDataAlert {
+  id         String   @id @default(cuid())
+  userId     String?
+  /// FEED_DISCONNECT | STALE_DATA | PROVIDER_FAILURE | PRICE_DIVERGENCE |
+  /// MAPPING_ERROR | INVALID_CANDLE
+  kind       String
+  severity   String   @default("WARNING")
+  providerId String?
+  canonical  String?
+  message    String
+  evidence   Json?
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([kind, resolved])
 }
