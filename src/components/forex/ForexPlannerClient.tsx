@@ -39,6 +39,7 @@ import {
   type PlanDetailView,
 } from "@/server/actions/forex-planner";
 import { previewPlanNewsAction } from "@/server/actions/forex-calendar";
+import { SetupIntelPanel } from "@/components/forex/SetupIntelPanel";
 
 interface NewsPreview {
   ok: boolean;

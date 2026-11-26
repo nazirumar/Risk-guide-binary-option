@@ -1852,3 +1852,35 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   setup doc for later); notifications are time-based (no price triggers); demo DB
   starts with an empty calendar → decisions show the SYNC_CALENDAR disclosure until
   data is imported (by design). **Phase 9 NOT started** — awaiting instruction.
+
+## Phase 9 — Forex Trade Intelligence & Setup Quality Scoring ✅ (2026-11-26)
+
+- **Gate**: prior phases verified; environment restored via the fixed
+  `scripts/restore-env.sh` (relative-ICU-symlink bug found+fixed); baseline
+  **90 files / 1687 tests, exit 0** before any change.
+- **Pure lib** `src/lib/setup-intel/`: six analyzers (context/structure/liquidity/
+  entry/risk-wrapping-engine/news-session-wrapping-Phase8 + HTF/RR/volatility/
+  confluence scoring), data-quality provenance bookkeeping, Zod profiles
+  (7 templates, weights `{}`→defaults, descending thresholds, mandatory evidence,
+  dependency rules), deterministic scoring (`Σ score×w / Σ max×w`), confluence
+  engine (duplicates + 3 dependency rules + CRITICAL/WARN conflicts).
+- **Outcome gates (§5, priority order)**: no-context → INSUFFICIENT_DATA; risk
+  BLOCK → NO_TRADE; news BLOCK → NO_TRADE; critical/structural conflicts → NO_TRADE;
+  mandatory evidence missing → NO_TRADE; score < min → NO_TRADE; warnings →
+  WITH_WARNINGS. High scores never override the risk engine (tested).
+- **Schema (additive)**: `SetupEvalProfile` (per-user) + `SetupEvaluation`
+  (append-only snapshots: frozen profileSnapshot, engineVersion, categoryScores,
+  riskDecision, newsDecision, dataQuality, confluence) + TradePlan/User back-relations.
+- **Server**: orchestrator (validate incl. Decimal geometry gates → ownership →
+  Phase 4 engine → Phase 8 news → Phase 7 calc risk% → scoring → tx snapshot + audit),
+  actions (evaluate 20/10min, profile CRUD/duplicate/archive/restore, history/detail),
+  3 REST endpoints (profiles / evaluations / evaluations[id]).
+- **UI**: `SetupIntelPanel` in the planner — profile management, evidence chips,
+  full dashboard (overview/score/breakdown/confluence/risk+news/decision) + history.
+- **Tests**: 39 new (27 unit determinism/confluence/config/data-quality + 12
+  integration engines/snapshots/ownership). Full suite **92 files / 1726 tests,
+  exit 0** — zero regressions. Typecheck 0; lint 0 errors; build exit 0.
+- **Known limitations**: market context is user-supplied (no swing-detection over
+  stored MT5 candles yet — provenance-tagged); simplified UTC session windows; RR
+  uses nearest target; snapshots unbounded (paginated reads).
+  **Phase 10 NOT started** — awaiting instruction.
