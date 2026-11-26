@@ -22,11 +22,18 @@ import type {
 import { evaluateGroup, EVAL_WINDOW } from "./evaluate";
 import { buildAnalysisBundle, type AnalysisBundle } from "./catalog";
 import { sessionWindows, DEFAULT_SESSIONS } from "@/lib/research";
-import type { StrategyDefinitionDoc } from "./types";
+import type { StrategyDefinitionDoc, RuleGroup as RuleGroupLike } from "./types";
 
 export interface CompileOptions {
   /** Higher-timeframe candles for HTF-scope conditions (clipped per bar). */
   htfCandles?: Candle[];
+  /**
+   * Phase 14 — deterministic parameter overrides WITHOUT mutating the stored
+   * definition (walk-forward/sensitivity training). Paths:
+   *   "cond:<conditionId>:<paramName>"  → patch a rule-condition parameter
+   *   "entry:stopLoss.params.mult"      → patch entryAction fields
+   */
+  paramOverrides?: Record<string, number>;
 }
 
 const FALLBACK_ATR_MULT = 1.5;

@@ -2023,3 +2023,46 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   LTF scope reserved; SL/TP refs fall back to ATR when no level exists;
   preset sessions only in builder; in-memory undo; no side-by-side version diff.
   **Phase 14 NOT started** — awaiting instruction.
+
+## Phase 14 — Strategy Portfolio & Robustness Lab ✅ (2026-11-26)
+
+- **Gate**: baseline **104 files / 1924 tests, exit 0**; Phase 11 job pattern
+  (client-driven 40s chunks), buildGrid/parameterStability, computeAnalytics,
+  Phase 13 compiler verified before any change.
+- **Portfolio engines** \`src/lib/portfolio/\`: allocation (EQUAL/FIXED/
+  RISK_BASED/VOL_ADJUSTED/CUSTOM — over-allocation rejected, unallocated shown,
+  vol fallback WARNED not fabricated) + combine (chronological composition of
+  Phase 11-completed trades in R on shared equity; hard gates: open-risk/daily-
+  loss(advances on exits)/concurrent/margin/symbol/currency caps; deterministic
+  conflict policies ALL_SUBJECT_TO_RISK/PRIORITY/LOWEST_INCREMENTAL_RISK; 11
+  rejection reason codes with explanations; Sharpe/Sortino null below 5 daily
+  obs — honest).
+- **Robustness engines** \`src/lib/robustness/\`: walk-forward (ROLLING/ANCHORED,
+  OOS non-overlap asserted, deterministic train winner, validation recorded but
+  never re-selecting, frozen OOS runs via Phase 11 engine + catalog-param
+  overrides ≤12 combos/window) · overfit classification (evidence-score →
+  ROBUST/MODERATELY_ROBUST/FRAGILE/LIKELY_OVERFITTED/INSUFFICIENT_DATA; high PF
+  alone never ROBUST; disclaimers embedded) · seeded Monte Carlo (mulberry32;
+  SHUFFLE/BOOTSTRAP/BLOCK; p5–p95 equity+DD, breach probability; <10 trades
+  refused) · correlation (pairwise-complete daily returns, overlap splits,
+  §11 direction≠diversification tested) · regime labels (deterministic
+  structure+vol rules; unlabeled trades reported) · attribution (net/fees/avgR/
+  PF + UNRELIABLE sample labels).
+- **Schema (additive, both DBs)**: StrategyPortfolio + PortfolioStrategyLink
+  (frozen versions) + PortfolioVersion (immutable snapshots) + PortfolioSimulation
+  - PortfolioJob (chunked, cancel, QUEUED/RUNNING dedupe) + WalkForward/Sensitivity/
+    MonteCarlo experiments + RobustnessReport.
+- **UI**: /app/forex-strategy-portfolio (library/new/dashboard: equity chart,
+  rejection log, correlation matrix, attribution, regime, risk snapshot, MC,
+  composition) + /app/forex-robustness (18-section reports) + nav.
+- **compile.ts**: deterministic paramOverrides (cond:<id>:<param>,
+  entry:<path>) — stored definitions never mutated.
+- **Tests**: 42 new (32 pure + 10 integration incl. END-TO-END chunked portfolio
+  simulation through the Phase 11 engine, walk-forward completion, MC seed
+  reproducibility, cross-user denial matrix) — full suite **106 files / 1966
+  tests, exit 0**, zero regressions; typecheck 0; lint 0 errors; build 0;
+  smoke 200 on all new routes.
+- **Limitations**: R-based composition (no floating P/L), simplified FX margin,
+  ≤12-combo training grids, no portfolio-level walk-forward yet, chunk jobs
+  client-driven (resume idempotent), JSON/print report export.
+  **Phase 15 NOT started** — awaiting instruction.

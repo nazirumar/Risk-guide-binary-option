@@ -355,6 +355,8 @@ model User {
   researchSessions       ResearchSession[] // Phase 12 (research workspace)
   researchNotes          ResearchNote[] // Phase 12 (research workspace)
   builderStrategies      BuilderStrategy[] // Phase 13 (strategy builder)
+  portfolios             StrategyPortfolio[] // Phase 14 (portfolio lab)
+  portfolioJobs          PortfolioJob[] // Phase 14 (background jobs)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -3090,4 +3092,189 @@ model BuilderStrategyVersion {
 
   @@unique([strategyId, versionNumber])
   @@index([strategyId])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 14 — Strategy Portfolio & Robustness Lab. STRICTLY ADDITIVE.
+// Research/simulation ONLY — no live execution. Every experiment stores an
+// immutable snapshot (exact strategy versions, configs, engine version) so a
+// completed experiment is reproducible (§16).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// A research portfolio combining builder strategies (exact versions).
+model StrategyPortfolio {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  description      String   @default("")
+  supportedInstruments String[] @default([])
+  timeframes       String[] @default([])
+  startDate        String
+  endDate          String
+  /// Allocation method + inputs (Phase 14 allocation engine).
+  allocationMethod String   @default("EQUAL")
+  allocationConfig Json
+  /// Portfolio risk configuration (Phase 14 portfolio risk engine).
+  riskConfig       Json
+  /// Simulation settings (conflict policy, initial capital).
+  simSettings      Json
+  currentVersion   Int      @default(1)
+  /// ACTIVE | ARCHIVED
+  status           String   @default("ACTIVE")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  links            PortfolioStrategyLink[]
+  versions         PortfolioVersion[]
+  simulations      PortfolioSimulation[]
+
+  @@index([userId, updatedAt])
+}
+
+/// A portfolio member with a FROZEN builder-strategy version reference (§2).
+model PortfolioStrategyLink {
+  id                        String   @id @default(cuid())
+  portfolioId               String
+  portfolio                 StrategyPortfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  strategyId                String
+  /// Denormalized for display; ownership still enforced server-side.
+  strategyName              String
+  /// Exact frozen version — editing the strategy never alters the portfolio.
+  versionNumber             Int
+  enabled                   Boolean  @default(true)
+  priority                  Int      @default(0)
+  riskPercentPerTrade       Float    @default(1)
+  maxSimultaneousPositions  Int      @default(2)
+  maxDailyTrades            Int      @default(10)
+  allocationPercent         Float    @default(0)
+  instruments               String[] @default([])
+  allowedRegimes            String[] @default([])
+  createdAt                 DateTime @default(now())
+
+  @@index([portfolioId])
+}
+
+/// Immutable composition snapshot (links + configs) — reproducibility anchor.
+model PortfolioVersion {
+  id            String   @id @default(cuid())
+  portfolioId   String
+  portfolio     StrategyPortfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  snapshot      Json
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@unique([portfolioId, versionNumber])
+  @@index([portfolioId])
+}
+
+/// A combined portfolio simulation run (chunked job — §17).
+model PortfolioSimulation {
+  id             String   @id @default(cuid())
+  portfolioId    String
+  portfolio      StrategyPortfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  versionNumber  Int
+  /// QUEUED | RUNNING | COMPLETED | FAILED | CANCELLED
+  status         String   @default("QUEUED")
+  progress       Int      @default(0)
+  /// Immutable run configuration (versions, allocation, risk, policy, capital).
+  configSnapshot Json
+  /// Combined metrics + equity curve + drawdown + rejection summary.
+  results        Json?
+  /// Portfolio trades (closed) — bounded snapshot for MC/regime/correlation.
+  trades         Json?
+  error          String?
+  engineVersion  String   @default("phase14.1.0")
+  createdAt      DateTime @default(now())
+  completedAt    DateTime?
+
+  @@index([portfolioId, createdAt])
+}
+
+/// Chunked background job (client-driven chunks, the Phase 11 pattern — §17).
+/// Idempotency by (kind, payloadHash); cancelRequested stops after the chunk.
+model PortfolioJob {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// PORTFOLIO_SIM | WALK_FORWARD | SENSITIVITY | MONTE_CARLO | REPORT
+  kind           String
+  refId          String
+  payloadHash    String
+  /// QUEUED | RUNNING | COMPLETED | FAILED | CANCELLED
+  status         String   @default("QUEUED")
+  progress       Int      @default(0)
+  chunksTotal    Int      @default(1)
+  chunksDone     Int      @default(0)
+  payload        Json
+  result         Json?
+  error          String?
+  cancelRequested Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  /// Idempotency is enforced by the pre-check in simulate/launch actions
+  /// (QUEUED/RUNNING dedupe) — no DB unique constraint so COMPLETED jobs
+  /// never block re-running the same experiment (§17).
+  @@index([userId, status])
+}
+
+/// Walk-forward experiment (§6) — windows + per-phase results, immutable.
+model WalkForwardExperiment {
+  id             String   @id @default(cuid())
+  userId         String
+  strategyId     String
+  versionNumber  Int
+  configSnapshot Json
+  status         String   @default("QUEUED")
+  result         Json?
+  error          String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, strategyId])
+}
+
+/// Bounded parameter sensitivity experiment (§8).
+model SensitivityExperiment {
+  id             String   @id @default(cuid())
+  userId         String
+  strategyId     String
+  versionNumber  Int
+  configSnapshot Json
+  status         String   @default("QUEUED")
+  result         Json?
+  error          String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, strategyId])
+}
+
+/// Monte Carlo experiment (§9) — seeded, reproducible.
+model MonteCarloExperiment {
+  id             String   @id @default(cuid())
+  userId         String
+  /// STRATEGY | PORTFOLIO
+  scopeKind      String
+  scopeId        String
+  configSnapshot Json
+  result         Json?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, scopeId])
+}
+
+/// Robustness report (§15) — 18-section snapshot with classification.
+model RobustnessReport {
+  id             String   @id @default(cuid())
+  userId         String
+  /// STRATEGY | PORTFOLIO
+  kind           String
+  scopeId        String
+  versionNumber  Int?
+  classification String
+  score          Int
+  payload        Json
+  createdAt      DateTime @default(now())
+
+  @@index([userId, scopeId])
 }
