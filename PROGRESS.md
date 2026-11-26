@@ -1956,3 +1956,34 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   swap are estimates; single-position built-ins; IS/OOS is one split
   (walk-forward = sliding jobs); UTC sessions only.
   **Phase 12 NOT started** — awaiting instruction.
+
+## Phase 12 — Advanced Strategy Research, Market Replay & Visual Trade Analysis ✅ (2026-11-26)
+
+- **Gate**: baseline **100 files / 1838 tests, exit 0**; Phase 11 engine verified
+  in source (probe-tested no-look-ahead sim, strategy registry, trade records).
+- **Pure engine** `src/lib/research/`: structure (confirmed-at-i+strength swings,
+  HH/HL/LH/LL labels, BOS/MSS/CHOCH, regime, provisional-vs-confirmed, 3-way
+  no-repaint tests), liquidity (PDH/PDL/PWH/PWL/PMH/PML completed-period, equal
+  highs/lows, swing liquidity, evidence-gated sweeps), FVG (documented 3-bar def,
+  min-size, UNFILLED/PARTIAL/FILLED/INVALIDATED as-of index), order blocks
+  (displacement filter, mitigation/invalidation, breaker polarity flip),
+  sessions (IANA tz via Intl — DST-correct London/NY asserted), aggregation
+  (exact factors, partial buckets dropped), dealing range (manual/swing anchors,
+  fib), strategy explanation (calls the ENGINE, no parallel logic).
+- **Server**: replay sessions (blind-safe windows + step + lifecycle; dataset
+  unfk'd so deletion is explainable), 20 actions with ownership + Zod shapes
+  (11 drawing kinds validated per shape), simulated trades (Phase 3 sizing,
+  SL-first ambiguity policy, manual close), trade review (as-of-ENTRY context),
+  dashboard (real records only).
+- **UI**: custom ResearchChart SVG (pan/zoom/crosshair/OHLC/overlays/drawings);
+  /app/forex-research dashboard · chart workspace (1/2/4 synced MTF panels,
+  toggles, drawing toolbar, notes, dealing range) · replay with BLIND mode +
+  trade planner + reveal · review?runId&seq (linked from Phase 11 results rows).
+- **Schema (additive, both DBs)**: ResearchSession / ResearchDrawing /
+  ResearchNote / SimulatedTrade.
+- **Tests**: 41 new (28 pure + 13 integration) — full suite **102 files / 1879
+  tests, exit 0**, zero regressions; typecheck 0; lint 0; build 0; 4 routes 200.
+- **Limitations**: no drawing undo/redo; UTC-day period levels; exact-factor
+  aggregation only; Intl DST edge minutes; replay overlay defaults ma-trend;
+  research-only (never live execution).
+  **Phase 13 NOT started** — awaiting instruction.

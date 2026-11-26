@@ -352,6 +352,8 @@ model User {
   backtestDatasets       BacktestDataset[] // Phase 11 (backtesting lab)
   backtestRuns           BacktestRun[] // Phase 11 (backtesting lab)
   optimizationJobs       BacktestOptimizationJob[] // Phase 11 (backtesting lab)
+  researchSessions       ResearchSession[] // Phase 12 (research workspace)
+  researchNotes          ResearchNote[] // Phase 12 (research workspace)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -2906,4 +2908,133 @@ model BacktestOptimizationJob {
   updatedAt    DateTime @updatedAt
 
   @@index([userId, createdAt])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 12 — Advanced Research, Market Replay & Visual Trade Analysis.
+// STRICTLY ADDITIVE. Replay sessions persist FULL state (§17) and reference
+// datasets by id + snapshot (a deleted dataset leaves the session restorable
+// "in name only" with an explicit explanation instead of cascading away).
+// Blind replay is enforced SERVER-SIDE: analysis actions never compute or
+// return anything beyond the session's current index (§4/§20).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// A saved replay/research session (§17) — deterministic state restoration.
+model ResearchSession {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  /// Dataset id WITHOUT FK — if the dataset is deleted the session remains and
+  /// the UI explains that replay can no longer be reproduced (§17).
+  datasetId      String
+  /// Snapshot for display + availability checks (§17).
+  datasetSymbol  String
+  datasetTimeframe String
+  /// CHART (browse) | REPLAY (guided) | BLIND (future hidden) | REVEALED
+  mode           String   @default("REPLAY")
+  startIndex     Int      @default(0)
+  /// Current replay cursor — blind APIs never serve data beyond this index.
+  currentIndex   Int      @default(0)
+  totalCandles   Int      @default(0)
+  replaySpeed    Int      @default(1000) // ms per candle (0 = paused)
+  strategyKey    String?
+  strategyParams Json?
+  /// Session window in ISO (start/end dates chosen by the user, §4).
+  windowStart    DateTime?
+  windowEnd      DateTime?
+  status         String   @default("ACTIVE") // ACTIVE | ARCHIVED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  drawings       ResearchDrawing[]
+  notes          ResearchNote[]
+  simulatedTrades SimulatedTrade[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, datasetId])
+}
+
+/// A chart drawing (§15). `shape` is Zod-validated SERVER-side per kind —
+/// never arbitrary executable content (§22). Coordinates are (timeMs, price).
+model ResearchDrawing {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String?
+  session   ResearchSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  datasetId String
+  symbol    String
+  timeframe String
+  kind      String // HLINE|VLINE|TRENDLINE|RAY|RECT|ZONE|TEXT|ARROW|FIB_RETRACE|FIB_EXTEND|RR_BOX
+  shape     Json
+  color     String   @default("#58a6ff")
+  label     String?
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, datasetId, timeframe])
+  @@index([sessionId])
+}
+
+/// A structured research note (§16) — private, user-owned, tag-based.
+model ResearchNote {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId  String?
+  session    ResearchSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  datasetId  String
+  symbol     String
+  timeframe  String
+  /// CANDLE|TIMESTAMP|PRICE|REGION|SESSION|TRADE|REPLAY
+  anchorType String   @default("TIMESTAMP")
+  /// {time?, price?, time2?, tradeId?, replaySessionId?} — validated server-side.
+  anchor     Json
+  body       String
+  tags       String[] @default([])
+  /// Backtest trade reference for the review workflow (§18).
+  tradeRunId String?
+  tradeSeq   Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([userId, datasetId])
+  @@index([userId, tradeRunId, tradeSeq])
+}
+
+/// A manually planned simulated trade from blind replay (§5/§14) — research
+/// ONLY, never connected to live execution. Lifecycle tracked server-side.
+model SimulatedTrade {
+  id             String   @id @default(cuid())
+  userId         String
+  sessionId      String
+  session        ResearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  datasetId      String
+  symbol         String
+  timeframe      String
+  direction      String // LONG | SHORT
+  entryPrice     Decimal  @db.Decimal(18, 8)
+  stopLoss       Decimal? @db.Decimal(18, 8)
+  takeProfit     Decimal? @db.Decimal(18, 8)
+  volumeLots     Decimal  @db.Decimal(12, 2)
+  riskAmount     Decimal? @db.Decimal(18, 2) // account currency, from the Phase 3 engine
+  plannedRr      Decimal? @db.Decimal(10, 4)
+  /// PLANNED (unfilled limit) | OPEN | CLOSED | CANCELLED
+  status         String   @default("PLANNED")
+  openedAt       DateTime?
+  openedAtIndex  Int?
+  closedAt       DateTime?
+  closedAtIndex  Int?
+  exitPrice      Decimal? @db.Decimal(18, 8)
+  /// SL | TP | MANUAL | END_OF_BLIND
+  exitReason     String?
+  realizedPnl    Decimal? @db.Decimal(18, 2)
+  rMultiple      Decimal? @db.Decimal(10, 4)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, sessionId])
+  @@index([userId, status])
 }

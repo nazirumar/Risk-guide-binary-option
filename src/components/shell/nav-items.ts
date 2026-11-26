@@ -23,6 +23,7 @@ import {
   Bell,
   Crosshair,
   FlaskConical,
+  Search,
   UploadCloud,
   ClipboardList,
   CalendarClock,
@@ -73,6 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Forex Monitoring", href: "/app/forex-monitoring", icon: Activity }, // Phase 10
   { label: "Risk Alert History", href: "/app/forex-alerts", icon: Bell }, // Phase 10
   { label: "Backtesting Lab", href: "/app/forex-backtesting", icon: FlaskConical }, // Phase 11
+  { label: "Research", href: "/app/forex-research", icon: Search }, // Phase 12
   { label: "MT5 Sync", href: "/app/mt5", icon: Plug },
   { label: "Analytics", href: "/app/analytics", icon: BarChart3 },
   { label: "Market Edge", href: "/app/analytics/market-edge", icon: Crosshair },
