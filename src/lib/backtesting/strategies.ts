@@ -412,6 +412,21 @@ export function computeIndicator(
         candles,
         num(params.channelPeriod, Math.max(num(params.rangePeriod, 40), 1)),
       );
+    // Phase 13 — MACD composed deterministically from the verified EMA
+    // primitive (12/26/9 defaults) — same math everywhere it is evaluated.
+    case "macdLine": {
+      const fast = ema(closes, num(params.macdFast, 12));
+      const slow = ema(closes, num(params.macdSlow, 26));
+      return fast.map((v, i) => (v != null && slow[i] != null ? v - (slow[i] as number) : null));
+    }
+    case "macdSignal": {
+      const fast = ema(closes, num(params.macdFast, 12));
+      const slow = ema(closes, num(params.macdSlow, 26));
+      const line = fast.map((v, i) =>
+        v != null && slow[i] != null ? v - (slow[i] as number) : null,
+      );
+      return ema(line as number[], num(params.macdSignalPeriod, 9));
+    }
     default:
       return null;
   }

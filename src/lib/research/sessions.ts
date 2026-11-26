@@ -10,11 +10,31 @@ import { DEFAULT_SESSIONS } from "./types";
 
 const DAY_MS = 86_400_000;
 
+/**
+ * Intl.DateTimeFormat cache — creating formatters per call leaks ICU memory
+ * at evaluation-loop scale (hundreds of thousands of allocations per backtest
+ * triggered OOM kills during Phase 13 integration). One formatter per
+ * (timeZone + option set), process-lifetime, bounded by the small set of
+ * configured session timezones.
+ */
+const DTF_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+function cachedDtf(
+  key: string,
+  timeZone: string,
+  opts: Record<string, string>,
+): Intl.DateTimeFormat {
+  const hit = DTF_CACHE.get(key);
+  if (hit) return hit;
+  const f = new Intl.DateTimeFormat("en-US", { timeZone, ...opts });
+  DTF_CACHE.set(key, f);
+  return f;
+}
+
 /** Offset (ms) of `timeZone` at the given instant (east positive). */
 function tzOffsetMs(utcMs: number, timeZone: string): number {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour12: false,
+  const dtf = cachedDtf(`parts:${timeZone}`, timeZone, {
+    hour12: "false",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -39,11 +59,9 @@ function tzOffsetMs(utcMs: number, timeZone: string): number {
 
 /** UTC epoch ms of `hh:mm` local wall time in `timeZone` on a UTC calendar date. */
 export function zonedTimeToUtcMs(utcDate: Date, hh: number, mm: number, timeZone: string): number {
-  const y = Number(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(utcDate));
-  const mo = Number(
-    new Intl.DateTimeFormat("en-US", { timeZone, month: "2-digit" }).format(utcDate),
-  );
-  const d = Number(new Intl.DateTimeFormat("en-US", { timeZone, day: "2-digit" }).format(utcDate));
+  const y = Number(cachedDtf(`y:${timeZone}`, timeZone, { year: "numeric" }).format(utcDate));
+  const mo = Number(cachedDtf(`mo:${timeZone}`, timeZone, { month: "2-digit" }).format(utcDate));
+  const d = Number(cachedDtf(`d:${timeZone}`, timeZone, { day: "2-digit" }).format(utcDate));
   const guess = Date.UTC(y, mo - 1, d, hh, mm);
   const offset = tzOffsetMs(guess, timeZone);
   return guess - offset;

@@ -31,6 +31,10 @@ import {
   analyzeMarketAction,
   explainStrategyAction,
 } from "@/server/actions/research";
+import {
+  listBuilderStrategiesAction,
+  evaluateAtReplayCursorAction,
+} from "@/server/actions/strategy-builder";
 import type { Candle } from "@/lib/backtesting/types";
 import type { StrategyExplanation } from "@/lib/research/types";
 
@@ -95,6 +99,14 @@ export function ResearchReplayClient() {
   const [lots, setLots] = useState("");
   const [riskPercent, setRiskPercent] = useState("1");
   const [unavailable, setUnavailable] = useState<string | null>(null);
+  // Phase 13 — strategy evaluation at the replay cursor (§15).
+  const [sbStrategies, setSbStrategies] = useState<
+    { id: string; name: string; currentVersion: number }[]
+  >([]);
+  const [sbStrategyId, setSbStrategyId] = useState("");
+  const [sbEval, setSbEval] = useState<Awaited<
+    ReturnType<typeof evaluateAtReplayCursorAction>
+  > | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cursorRef = useRef(0);
   const sessionIdRef = useRef("");
@@ -229,6 +241,16 @@ export function ResearchReplayClient() {
       if (res.ok) setExplanation(res.explanation);
       else setMessage(res.message);
     }
+  };
+
+  const evaluateStrategy = async () => {
+    if (!sessionId || !sbStrategyId) {
+      setMessage("Pick a session and a builder strategy.");
+      return;
+    }
+    const res = await evaluateAtReplayCursorAction({ sessionId, strategyId: sbStrategyId });
+    setSbEval(res);
+    if (!res.ok) setMessage(res.message);
   };
 
   const reveal = async () => {
@@ -463,6 +485,88 @@ export function ResearchReplayClient() {
           </CardContent>
         </Card>
       )}
+
+      {/* Phase 13 — strategy evaluation at the cursor (§15) */}
+      <Card>
+        <CardContent className="space-y-2 py-3 text-sm">
+          <div className="flex flex-wrap items-end gap-2">
+            <p className="text-xs font-semibold">
+              Builder strategy evaluation at cursor (§15 — blind-safe)
+            </p>
+            <div className="ml-auto flex flex-wrap items-end gap-2">
+              <div>
+                <Label className="text-xs">Strategy</Label>
+                <select
+                  aria-label="Builder strategy"
+                  className="flex h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+                  value={sbStrategyId}
+                  onChange={(e) => setSbStrategyId(e.target.value)}
+                >
+                  <option value="">— pick —</option>
+                  {sbStrategies.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} (v{s.currentVersion})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void evaluateStrategy()}
+                disabled={!sbStrategyId || !sessionId}
+              >
+                Evaluate now
+              </Button>
+            </div>
+          </div>
+          {sbEval?.ok && (
+            <div className="text-xs">
+              <p className="mb-1">
+                {sbEval.strategy.name} v{sbEval.strategy.version} @ cursor {sbEval.cursor} — entry{" "}
+                <b
+                  className={sbEval.entry.satisfied ? "text-emerald-600" : "text-muted-foreground"}
+                >
+                  {sbEval.entry.satisfied
+                    ? "SIGNAL"
+                    : sbEval.entry.waiting && !sbEval.entry.hasNoData
+                      ? "WAITING FOR CONFIRMATION"
+                      : "NOT MET"}
+                </b>{" "}
+                ({sbEval.entry.direction})
+              </p>
+              <table className="w-full">
+                <tbody>
+                  {sbEval.entry.conditions.map((c, i) => (
+                    <tr
+                      key={i}
+                      className={
+                        c.status === "PASS"
+                          ? "text-emerald-600"
+                          : c.status === "FAIL"
+                            ? "text-red-600"
+                            : "text-muted-foreground"
+                      }
+                    >
+                      <td className="pr-2">
+                        {c.timeframe !== "ENTRY" ? `[${c.timeframe}] ` : ""}
+                        {c.label}
+                      </td>
+                      <td className="pr-2 font-semibold">{c.status}</td>
+                      <td>{c.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Evaluation uses ONLY candles up to the replay cursor (server-enforced) —
+                passed-conditions count is not a probability of winning (§16).
+              </p>
+            </div>
+          )}
+          {sbEval && !sbEval.ok && <p className="text-xs text-red-600">{sbEval.message}</p>}
+        </CardContent>
+      </Card>
 
       {/* Trade planner (§14) */}
       <div className="grid gap-3 lg:grid-cols-2">

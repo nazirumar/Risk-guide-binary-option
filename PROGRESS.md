@@ -1987,3 +1987,39 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   aggregation only; Intl DST edge minutes; replay overlay defaults ma-trend;
   research-only (never live execution).
   **Phase 13 NOT started** — awaiting instruction.
+
+## Phase 13 — Strategy Builder & Rule Designer ✅ (2026-11-26)
+
+- **Gate**: baseline **102 files / 1879 tests, exit 0**; Phase 11 engine contract
+  verified (decide ctx, EXIT/REDUCE exits, no stop-modification) → only
+  engine-modelable exit actions offered.
+- **Pure engine** \`src/lib/strategy-builder/\`: closed condition catalog (~60
+  types, spec categories A–L, typed param specs driving UI+validation+explainer),
+  deterministic AND/OR/nested evaluator with per-condition evidence
+  (PASS/FAIL/WAITING/NO_DATA; NO_DATA never satisfies an AND), bounded window
+  (1500 bars, indexOffset bridging full-run indicators), validator (23+ codes,
+  VALID/VALID_WITH_WARNINGS/INVALID/INSUFFICIENT_DATA), rule-derived explainer,
+  6 templates A–F (all VALID), compiler → Phase 11 registry injection
+  (\`custom:<id>:v<n>\`); MACD added to \`computeIndicator\` (EMA 12/26/9 composition).
+- **Schema (additive, both DBs)**: BuilderStrategy + BuilderStrategyVersion
+  (JSON immutable snapshots; named to avoid the pre-existing Binary Options
+  \`Strategy\` model).
+- **Server**: 17 actions — CRUD, append-only versions, restore-as-new-version,
+  duplicate/archive/favorite/delete, export (marker+schemaVersion) / import
+  (deep allow-list: unknown fields, **proto**, executable-looking strings
+  rejected; name-clash never overwrites), validate (+dataset INSUFFICIENT_DATA),
+  explain, preview (sample signals + evidence), backtest via Phase 11
+  executeBacktest, replay evaluation at the blind cursor.
+- **UI**: /app/forex-strategies library (cards, favorites, templates) · builder
+  workspace (recursive RuleTreeEditor, entry/exit/risk/filters, validate/explain/
+  preview/save/undo/export/backtest) · replay strategy-evidence panel (§15).
+- **Perf fix**: Phase 12 sessions.ts created Intl.DateTimeFormat per call →
+  ICU memory leak OOM-killed workers at backtest scale; process-lifetime cache
+  fixed it (34ms → 1–2ms per evaluation); DST tests still green.
+- **Tests**: 45 new (32 pure + 13 integration) — full suite **104 files / 1924
+  tests, exit 0**, zero regressions; typecheck 0; lint 0 errors; build 0;
+  smoke: /app/forex-strategies{,/builder} 200.
+- **Limitations**: no breakeven/trailing (simulator cannot modify stops);
+  LTF scope reserved; SL/TP refs fall back to ATR when no level exists;
+  preset sessions only in builder; in-memory undo; no side-by-side version diff.
+  **Phase 14 NOT started** — awaiting instruction.

@@ -354,6 +354,7 @@ model User {
   optimizationJobs       BacktestOptimizationJob[] // Phase 11 (backtesting lab)
   researchSessions       ResearchSession[] // Phase 12 (research workspace)
   researchNotes          ResearchNote[] // Phase 12 (research workspace)
+  builderStrategies      BuilderStrategy[] // Phase 13 (strategy builder)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -3037,4 +3038,56 @@ model SimulatedTrade {
 
   @@index([userId, sessionId])
   @@index([userId, status])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 13 — Strategy Builder & Rule Designer. STRICTLY ADDITIVE.
+// Versioning uses JSON IMMUTABLE snapshots (spec §17): each StrategyVersion
+// stores the COMPLETE definition — an old backtest can never change because
+// the original strategy was edited later (§11). Strategies are private,
+// user-owned; definitions are structured data only (no executable content).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// A user-owned custom strategy (metadata + pointer to the current version).
+model BuilderStrategy {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                 String
+  description          String   @default("")
+  /// Label / starting profile only — never a restriction (spec §3).
+  category             String   @default("Custom")
+  marketType           String   @default("Forex")
+  supportedInstruments String[] @default([])
+  entryTimeframe       String
+  htfTimeframe         String?
+  currentVersion       Int      @default(1)
+  /// ACTIVE | ARCHIVED
+  status               String   @default("ACTIVE")
+  favorite             Boolean  @default(false)
+  /// MANUAL | TEMPLATE:<key> | IMPORTED (provenance, spec §12/§18).
+  source               String   @default("MANUAL")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  versions             BuilderStrategyVersion[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, favorite])
+}
+
+/// An immutable version snapshot: the FULL definition JSON (spec §11/§17).
+model BuilderStrategyVersion {
+  id               String   @id @default(cuid())
+  strategyId       String
+  strategy         BuilderStrategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  /// Complete StrategyDefinitionDoc — validated before write, never mutated.
+  definition       Json
+  /// Last recorded validation status (VALID | VALID_WITH_WARNINGS | INVALID | INSUFFICIENT_DATA).
+  validationStatus String?
+  changeSummary    String?
+  createdAt        DateTime @default(now())
+
+  @@unique([strategyId, versionNumber])
+  @@index([strategyId])
 }
