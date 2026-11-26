@@ -343,6 +343,12 @@ model User {
   newsRiskSettings       NewsRiskSettings? // Phase 8 (calendar news-risk)
   setupEvalProfiles      SetupEvalProfile[] // Phase 9 (setup intelligence)
   setupEvaluations       SetupEvaluation[] // Phase 9 (setup intelligence)
+  monitoringConfiguration MonitoringConfiguration? // Phase 10 (live monitoring)
+  monitoringRules        MonitoringRule[] // Phase 10 (live monitoring)
+  monitoringSnapshots    MonitoringSnapshot[] // Phase 10 (live monitoring)
+  monitoringEvents       MonitoringEvent[] // Phase 10 (live monitoring)
+  riskAlerts             RiskAlert[] // Phase 10 (live monitoring)
+  notificationDeliveries NotificationDelivery[] // Phase 10 (live monitoring)
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -2530,3 +2536,193 @@ model SetupEvaluation {
   @@index([userId, createdAt])
   @@index([planId])
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Phase 10 — Live Forex monitoring & risk alerts (spec §4–§8/§13).
+// STRICTLY ADDITIVE. Monitoring CONSUMES the Phase 6 MT5 sync (no second
+// connector), REUSES the Phase 4 risk engine via risk-from-mt5.ts and the
+// Phase 8 calendar — it never trades (read-only). MT5 position/lot/margin
+// math NEVER touches Binary Options stake/payout/expiry concepts (§15).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Per-user monitoring master configuration (§5/§10).
+model MonitoringConfiguration {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled    Boolean  @default(false)
+  /// Aggregate monitoring across all of the user's MT5 accounts (§4C).
+  portfolioMonitoring Boolean @default(false)
+  /// { start "23:00", end "07:00", timezone "UTC" } — quiet hours (§10).
+  quietHours Json?
+  /// Critical alerts bypass quiet hours unless the user opts out (§10).
+  criticalBypassQuietHours Boolean @default(true)
+  /// Resolved alerts + events older than this are pruned by the cron sweep.
+  retentionDays Int @default(90)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// One configurable alert rule per key (§5). Thresholds/severity/cooldown/
+/// channels are USER-configurable — nothing universal is hardcoded.
+model MonitoringRule {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// DAILY_LOSS | DRAWDOWN | MARGIN_LEVEL | FREE_MARGIN | EQUITY_DECLINE |
+  /// FLOATING_LOSS | OPEN_RISK | MISSING_SL | STOP_PROXIMITY | NEWS_EXPOSURE |
+  /// CONNECTION_STALE | POSITION_CHANGE
+  ruleKey     String
+  enabled     Boolean  @default(true)
+  /// LOW | MEDIUM | HIGH | CRITICAL — the severity the user assigns.
+  severity    String
+  /// Rule-specific validated thresholds (Zod in src/lib/monitoring/rules.ts).
+  threshold   Json
+  /// Suppression window for the SAME unresolved condition (§7).
+  cooldownMinutes Int  @default(15)
+  /// { inApp, email, telegram } per-rule channel overrides (§5/§10).
+  channels    Json
+  /// null = applies to all the user's MT5 accounts.
+  scopeAccounts Json?
+  markets     String[] @default(["FOREX"])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, ruleKey])
+  @@index([userId])
+}
+
+/// Latest monitoring state per MT5 account — UPSERTED each cycle (§8, §12).
+/// This is the monitoring checkpoint: its updatedAt is the last successful
+/// cycle for the account.
+model MonitoringSnapshot {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mt5AccountId   String   @unique
+  connectionId   String
+  currency       String
+  balance        Decimal  @db.Decimal(18, 2)
+  equity         Decimal  @db.Decimal(18, 2)
+  floatingPnl    Decimal  @db.Decimal(18, 2)
+  marginUsed     Decimal  @db.Decimal(18, 2)
+  freeMargin     Decimal  @db.Decimal(18, 2)
+  marginLevel    Decimal? @db.Decimal(12, 2)
+  /// Equity baseline for the UTC day (first cycle of the day records it).
+  dailyBaselineEquity Decimal? @db.Decimal(18, 2)
+  dailyBaselineDate   String?
+  dailyLossPercent    Decimal? @db.Decimal(9, 4)
+  /// From the running peak equity (monotonic high-water mark).
+  peakEquity     Decimal  @db.Decimal(18, 2)
+  drawdownPercent Decimal? @db.Decimal(9, 4)
+  openRiskPercent Decimal? @db.Decimal(9, 4)
+  positionsCount Int      @default(0)
+  positionsWithoutSl Int  @default(0)
+  /// Frozen position list used for the next cycle's diff + UI rendering.
+  positionsJson  Json
+  /// Timestamp of the UNDERLYING MT5 data (not the cycle time).
+  dataCapturedAt DateTime
+  /// LIVE | RECENT | STALE | UNKNOWN (Phase 6 freshness semantics).
+  freshness      String
+  isStale        Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Append-only detected changes (§4/§12) — the audit trail behind alerts.
+model MonitoringEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mt5AccountId  String?
+  kind          String
+  severity      String
+  positionTicket String?
+  detail        Json
+  detectedAt    DateTime @default(now())
+  /// Idempotency for duplicate agent pushes (§12).
+  eventKey      String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, detectedAt])
+  @@index([mt5AccountId])
+}
+
+/// A lifecycle-tracked risk alert (§6/§7/§11).
+model RiskAlert {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// MT5Account id when account-scoped.
+  accountId      String?
+  positionRef    String?
+  /// ACCOUNT_RISK | POSITION_RISK | PORTFOLIO_RISK | MARGIN_RISK | DRAWDOWN |
+  /// DAILY_LOSS | NEWS_RISK | CONNECTION | DATA_QUALITY | POSITION_CHANGE | SYSTEM
+  category       String
+  /// INFO | LOW | MEDIUM | HIGH | CRITICAL
+  severity       String
+  title          String
+  description    String
+  ruleKey        String
+  observedValue  Json?
+  threshold      Json?
+  /// MT5_SYNC | CALENDAR | PORTFOLIO | SYSTEM
+  dataSource     String
+  /// Stable identity of the condition (rule:account:position) (§7).
+  dedupeKey      String
+  escalationLevel Int     @default(0)
+  /// OPEN | ACKNOWLEDGED | RESOLVED — acknowledging never resolves (§11).
+  status         String   @default("OPEN")
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  detectedAt     DateTime
+  eventAt        DateTime
+  /// Last cycle at which the condition was still present (re-trigger log).
+  lastSeenAt     DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  /// Phase 10 lifecycle audit trail.
+  history        RiskAlertHistory[]
+
+  @@index([userId, status])
+  @@index([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([dedupeKey, status])
+}
+
+/// Append-only alert lifecycle audit (§7/§11).
+model RiskAlertHistory {
+  id        String   @id @default(cuid())
+  alertId   String
+  alert     RiskAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  userId    String
+  /// CREATED | ESCALATED | ACKNOWLEDGED | RESOLVED | RETRIGGERED |
+  /// NOTIFIED | NOTIFICATION_FAILED | STILL_PRESENT
+  kind      String
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([alertId, createdAt])
+}
+
+/// Delivery bookkeeping — attempts AND failures are recorded (§10).
+model NotificationDelivery {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertId        String?
+  /// IN_APP | EMAIL | TELEGRAM | BROWSER
+  channel        String
+  /// SENT | FAILED | SKIPPED (with the reason, e.g. quiet hours).
+  status         String
+  detail         String?
+  notificationId String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([alertId])
+}
+
+/// MT5-side back-relation for deliveries is not needed; alerts link by alertId.

@@ -20,6 +20,7 @@ import {
   CreditCard,
   Grid3x3,
   Activity,
+  Bell,
   Crosshair,
   UploadCloud,
   ClipboardList,
@@ -68,6 +69,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Forex Risk Center", href: "/app/forex-risk", icon: ShieldCheck },
   { label: "Forex Journal", href: "/app/forex-journal", icon: BookOpen },
   { label: "Forex Analytics", href: "/app/forex-analytics", icon: BarChart3 },
+  { label: "Forex Monitoring", href: "/app/forex-monitoring", icon: Activity }, // Phase 10
+  { label: "Risk Alert History", href: "/app/forex-alerts", icon: Bell }, // Phase 10
   { label: "MT5 Sync", href: "/app/mt5", icon: Plug },
   { label: "Analytics", href: "/app/analytics", icon: BarChart3 },
   { label: "Market Edge", href: "/app/analytics/market-edge", icon: Crosshair },

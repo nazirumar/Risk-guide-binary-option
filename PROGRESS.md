@@ -1884,3 +1884,43 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   stored MT5 candles yet — provenance-tagged); simplified UTC session windows; RR
   uses nearest target; snapshots unbounded (paginated reads).
   **Phase 10 NOT started** — awaiting instruction.
+
+## Phase 10 — Live Forex Monitoring & Risk Alerts ✅ (2026-11-26)
+
+- **Gate**: prior phases verified; baseline **92 files / 1726 tests, exit 0**;
+  MT5/Phase-4-engine/notification/AgentRun infra reused; NO WebSocket infra →
+  documented polling fallback (REALTIME_UPDATES.md).
+- **Schema (additive, both DBs)**: MonitoringConfiguration, MonitoringRule
+  (unique userId+ruleKey, Zod-validated thresholds), MonitoringSnapshot
+  (per-account checkpoint, frozen positionsJson, freshness/isStale),
+  MonitoringEvent (append-only, idempotent eventKey), RiskAlert (+ dedupeKey,
+  escalationLevel, status OPEN/ACKNOWLEDGED/RESOLVED), RiskAlertHistory
+  (lifecycle audit), NotificationDelivery (SENT/FAILED/SKIPPED + reason).
+  Job status reuses AgentRun (kind FOREX_MONITOR).
+- **Pure lib** `src/lib/monitoring/`: 12 configurable rules (defaults fill gaps),
+  account monitor (daily loss baseline/UTC day, drawdown from monotonic peak,
+  margin/free-margin floors, rapid equity decline, Phase 4 open-risk wrap, stale
+  data), position monitor (open/close/partial/volume/SL/TP diffs, missing SL ≠
+  zero risk, stop proximity, floating loss), portfolio monitor (explicit FX
+  rates, missing rate → exclusion + DATA_QUALITY, concentration), news monitor
+  (Phase 8 events × position currencies, exposure-only wording), alert engine
+  (CREATE/ESCALATE/TOUCH/RETRIGGER/RESOLVE + same-cycle dedupe; acknowledged
+  silent except CRITICAL).
+- **Server**: cycle orchestrator (per-user + runAll; AgentRun-audited; snapshot
+  upsert = checkpoint), notification dispatch (in-app/email/telegram with
+  provider-confirmed delivery bookkeeping, quiet hours + critical bypass),
+  actions (config/rules/overview/history/detail/ack/resolve/run-now/prune),
+  REST overview + alerts + CRON_SECRET cron route with retention sweep.
+- **UI**: /app/forex/monitoring (config, 12-rule editor, account metrics with
+  freshness badges, positions table, recent alerts + ack, connection status,
+  last cycle) and /app/forex/alerts (search/filters, detail with lifecycle
+  history + deliveries, acknowledge ≠ resolve); nav items added.
+- **Tests**: 54 new — engine 14, monitors 16, portfolio/news 10, integration 14
+  (full cycle, dedupe, escalation, resolution, re-trigger, stale connection,
+  daily baseline, ack≠resolve, ownership denials, job audit, duplicate-event
+  protection, retention). Full suite **96 files / 1780 tests, exit 0** — zero
+  regressions. Typecheck 0; lint 0 errors; build exit 0.
+- **Limitations**: no live MT5-terminal verification (fixtures only — not
+  claimed); polling not push; portfolio risk attribution proportional;
+  UTC-day baselines; browser notifications not wired.
+  **Phase 11 NOT started** — awaiting instruction.
