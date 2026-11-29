@@ -3,6 +3,8 @@
  * Compares live DB state against the pre-migration snapshot and checks the
  * new-column contract. Run with the NEW client + DATABASE_URL on riskguard.
  */
+// Archived verification script; see phase2_seed_baseline.ts for the rationale.
+// @ts-expect-error archived pg-embed path is intentionally unresolved here
 import postgres from "/home/z/my-project/pg-embed/node_modules/postgres/src/index.js";
 import { readFileSync } from "node:fs";
 

@@ -36,6 +36,7 @@
 - [x] 28 — Live market conditions dashboard (all gates + e2e + 200-client load test passed)
 - [x] 29 — Personal edge & trade warnings (all gates passed; 836/1008 tests green, 172 = known pre-existing FK teardown set)
 - [ ] 30 — AI Intelligence Layer (30.0–30.2 implemented; see `docs/PHASE_30_SPEC.md`)
+- [x] 17M — Forex Market Scanner & Multi-Pair Watchlist (multi-market roadmap; see `docs/scanner/PHASE_17_SPEC.md`)
 
 ### Revised re-run — 2026-10-29
 
@@ -2155,3 +2156,47 @@ no Windows terminal in this environment). tsc clean · eslint 0 errors · `next 
   incomparable otherwise); TwelveData probe costs 1 request; MT5 adapter
   limited to broker spec table symbols. **Phase 17 NOT started** — awaiting
   instruction.
+
+## Phase 17M — Forex Market Scanner & Multi-Pair Watchlist ✅ (2026-11-29)
+
+- **Scope**: active multi-market Phase 17 (distinct from the older binary-options
+  “Pre-Trade Confirmation Screen” also numbered 17). Implemented only this
+  phase; no Phase 18 work started.
+- **Routes**: seven app-shell pages under `/app/forex/scanner/...` plus the
+  requested short URLs `/forex/scanner`, `/forex/scanner/watchlists`,
+  `/forex/scanner/watchlists/[id]`, `/forex/scanner/settings`,
+  `/forex/scanner/candidate/[id]`, `/forex/scanner/history`,
+  `/forex/scanner/analytics`. The short URLs re-export the same authenticated
+  pages.
+- **Schema**: 11 additive scanner models (`ScannerConfiguration`,
+  `ScannerWatchlist`, `ScannerWatchlistInstrument`, `ScannerJob`,
+  `ScannerEvaluation`, `ScannerCandidate`, `ScannerCandidateEvidence`,
+  `ScannerCandidateLifecycleEvent`, `ScannerAlert`, `ScannerCandidateOutcome`,
+  `ScannerSavedView`) pushed with `bun run db:push`; `DROPS=0`.
+- **Engines reused**: unified `MarketDataService` (web reads precomputed rows),
+  strategy-builder templates/`evaluateGroup`, research structure/liquidity/FVG/
+  order-blocks/dealing-range, setup-intel profiles + data-quality provenance,
+  calendar/news risk, authoritative forex risk engine, notification
+  dedupe/cooldown conventions, and backtesting indicators/replay slicing.
+- **Pure layer** `src/lib/scanner/`: contract, bounded defaults, identity/dedupe,
+  filters, hard-gate scoring, concentration-aware ranking, lifecycle, trade
+  plan, and analytics. 43 pure tests passed.
+- **Server layer** `src/server/lib/scanner/` + `src/server/actions/forex-scanner.ts`:
+  owned watchlists/config, market loader, strategy evaluator, news/risk gates,
+  queue + CRON worker, serialization, and opt-in in-app alerts. `SCANNER_ALERT`
+  is OFF on every channel by default.
+- **API**: session-authenticated scan/config/candidates endpoints and a
+  `CRON_SECRET`-gated worker. Config accepts `PUT` or `POST`; candidates accept
+  `limit`/`pageSize` + `page`; scan accepts body or query fields.
+- **Gates**: scanner unit suite **2 files / 49 tests, exit 0**; typecheck 0;
+  lint 0 errors; production build 0. Baseline (before implementation) unit
+  subset: 80 files / 1650 tests, exit 0.
+- **Safety**: no trade execution, completed candles only with explicit
+  `endIndex`, HTF clipped to analysis time, no fabricated levels or risk
+  approval, hard gates before score promotion, all queries scoped by
+  `requireUser()`, binary-options and forex features preserved.
+- **Limitations**: calendar has no live HTTP provider; setup intelligence does
+  not auto-derive structure/liquidity from candles; alerts are in-app only with
+  no browser push/SSE/WebSocket; TwelveData fallback is 8/min and 800/day;
+  D1/W1/MN1 are UTC-only; OANDA is not used. See
+  `docs/scanner/PHASE_17_SPEC.md`.

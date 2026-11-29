@@ -370,6 +370,14 @@ model User {
   // Phase 16 (market data infrastructure)
   symbolMappings         SymbolMapping[]
   csvImportBatches       CsvImportBatch[]
+  // Phase 17 (forex market scanner)
+  scannerConfiguration   ScannerConfiguration?
+  scannerWatchlists      ScannerWatchlist[]
+  scannerJobs            ScannerJob[]
+  scannerEvaluations     ScannerEvaluation[]
+  scannerCandidates      ScannerCandidate[]
+  scannerAlerts          ScannerAlert[]
+  scannerSavedViews      ScannerSavedView[]
 }
 
 // Auth.js adapter models — see https://authjs.dev/adapters/prisma
@@ -3670,4 +3678,247 @@ model MarketDataAlert {
 
   @@index([userId, createdAt])
   @@index([kind, resolved])
+}
+
+// ─── Phase 17 — Forex Market Scanner (additive) ─────────────────────────────
+// All scanner rows are user-owned. Nothing here changes binary-options or
+// existing forex tables; no trade execution is possible from these models.
+
+/// Per-user master scanner configuration. Disabled by default.
+model ScannerConfiguration {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled             Boolean  @default(false)
+  scanIntervalMinutes Int      @default(15)
+  minScore            Int      @default(70)
+  maxConcurrentScans  Int      @default(4)
+  /// JSON arrays/objects: timeframes, strategyProfiles, sessionFilters,
+  /// newsFilters, riskFilters, scoreWeights, rankingWeights, alertPrefs.
+  timeframes          Json
+  strategyProfiles    Json
+  sessionFilters      Json
+  newsFilters         Json
+  riskFilters         Json
+  scoreWeights        Json
+  rankingWeights      Json
+  alertPrefs          Json
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model ScannerWatchlist {
+  id          String                       @id @default(cuid())
+  userId      String
+  user        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  enabled     Boolean                      @default(true)
+  /// { scanIntervalMinutes, timeframes, strategies, minScore, news, sessions, risk, instrumentPreferences }
+  settings    Json
+  instruments ScannerWatchlistInstrument[]
+  jobs        ScannerJob[]
+  candidates  ScannerCandidate[]
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId, enabled])
+}
+
+model ScannerWatchlistInstrument {
+  id          String           @id @default(cuid())
+  watchlistId String
+  watchlist   ScannerWatchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  symbol      String
+  pinned      Boolean          @default(false)
+  enabled     Boolean          @default(true)
+  position    Int              @default(0)
+  /// JSON: assigned strategy profiles, timeframes and instrument preferences.
+  strategies  Json?
+  timeframes  Json?
+  preferences Json?
+  createdAt   DateTime         @default(now())
+
+  @@unique([watchlistId, symbol])
+  @@index([watchlistId, position])
+}
+
+/// Durable, claimed scan job. The unique dedupeKey prevents duplicate jobs.
+model ScannerJob {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchlistId String?
+  watchlist   ScannerWatchlist? @relation(fields: [watchlistId], references: [id], onDelete: SetNull)
+  /// WATCHLIST | INSTRUMENT | STRATEGY | MANUAL
+  kind        String
+  status      String            @default("QUEUED")
+  dedupeKey   String            @unique
+  payload     Json
+  requestedAt DateTime          @default(now())
+  nextRunAt   DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  attempts    Int               @default(0)
+  maxAttempts Int               @default(3)
+  lastError   String?
+
+  @@index([userId, status, requestedAt])
+  @@index([status, nextRunAt])
+}
+
+/// Immutable evaluation snapshot for one instrument/strategy/moment.
+model ScannerEvaluation {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidateId     String?
+  candidate       ScannerCandidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  watchlistId     String?
+  symbol          String
+  strategyId      String?
+  strategyVersion String
+  timeframes      Json
+  dedupeKey       String
+  evaluatedAt     DateTime
+  dataStatus      Json
+  evidence        Json
+  alignment       Json
+  score           Int
+  quality         String
+  decision        String
+  newsResult      Json
+  riskResult      Json
+  strategyResult  Json
+  configSnapshot  Json
+  createdAt       DateTime          @default(now())
+
+  @@index([userId, symbol, evaluatedAt])
+  @@index([userId, dedupeKey])
+  @@index([candidateId, createdAt])
+}
+
+/// Deduped, lifecycle-tracked opportunity. Research only — never an order.
+model ScannerCandidate {
+  id              String                            @id @default(cuid())
+  userId          String
+  user            User                              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchlistId     String?
+  watchlist       ScannerWatchlist?                 @relation(fields: [watchlistId], references: [id], onDelete: SetNull)
+  symbol          String
+  direction       String
+  strategyId      String?
+  strategyVersion String
+  timeframe       String
+  htfBias         String?
+  setupIdentity   String
+  dedupeKey       String                            @unique
+  status          String                            @default("DETECTED")
+  score           Int
+  quality         String
+  decision        String
+  entryZone       Json?
+  stopLoss        String?
+  takeProfit      Json?
+  rr              String?
+  session         String?
+  newsRisk        String?
+  riskStatus      String?
+  dataStatus      Json
+  summary         String
+  pinned          Boolean                           @default(false)
+  dismissed       Boolean                           @default(false)
+  reviewedAt      DateTime?
+  lastEvaluatedAt DateTime
+  expiresAt       DateTime?
+  evaluations     ScannerEvaluation[]
+  evidence        ScannerCandidateEvidence[]
+  lifecycleEvents ScannerCandidateLifecycleEvent[]
+  alerts          ScannerAlert[]
+  outcome         ScannerCandidateOutcome?
+  createdAt       DateTime                          @default(now())
+  updatedAt       DateTime                          @updatedAt
+
+  @@index([userId, status, score])
+  @@index([userId, symbol, lastEvaluatedAt])
+  @@index([userId, pinned, createdAt])
+}
+
+model ScannerCandidateEvidence {
+  id          String           @id @default(cuid())
+  candidateId String
+  candidate   ScannerCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  category    String
+  code        String
+  label       String
+  status      String
+  detail      String?
+  weight      Float?
+  source      String
+  timeframe   String?
+  observedAt  DateTime
+  level       Float?
+  timestampMs BigInt?
+  required    Boolean          @default(false)
+
+  @@index([candidateId, category])
+}
+
+model ScannerCandidateLifecycleEvent {
+  id          String           @id @default(cuid())
+  candidateId String
+  candidate   ScannerCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  fromStatus  String
+  toStatus    String
+  reason      String
+  createdAt   DateTime         @default(now())
+
+  @@index([candidateId, createdAt])
+}
+
+model ScannerAlert {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidateId String?
+  candidate   ScannerCandidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  kind        String
+  dedupeKey   String            @unique
+  channel     String
+  status      String            @default("PENDING")
+  payload     Json
+  error       String?
+  createdAt   DateTime          @default(now())
+  sentAt      DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status, kind])
+}
+
+model ScannerCandidateOutcome {
+  id            String           @id @default(cuid())
+  candidateId   String           @unique
+  candidate     ScannerCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  /// ACTUAL_TRADE | SIMULATED | UNTAKEN_OPPORTUNITY | HYPOTHETICAL
+  kind          String
+  result        String?
+  pnl           String?
+  note          String?
+  sourceTradeId String?
+  assumedAt     DateTime?
+  createdAt     DateTime         @default(now())
+}
+
+model ScannerSavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  filters   Json
+  columns   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
 }

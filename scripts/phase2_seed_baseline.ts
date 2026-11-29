@@ -12,6 +12,9 @@
 import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
 import { writeFileSync } from "node:fs";
+// Archived verification script: this absolute path only exists on the original
+// Linux authoring machine. It is never imported by the running application.
+// @ts-expect-error archived pg-embed path is intentionally unresolved here
 import postgres from "/home/z/my-project/pg-embed/node_modules/postgres/src/index.js";
 
 const prisma = new PrismaClient();

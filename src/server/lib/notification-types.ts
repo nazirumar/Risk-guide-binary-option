@@ -60,6 +60,8 @@ export const DEFAULT_PREFS: NotificationPrefs = {
     briefingFrequency: DEFAULT_BRIEFING_FREQUENCY,
     briefingWeekday: DEFAULT_BRIEFING_WEEKDAY,
   },
+  // Phase 17 — scanner alerts. Opt-in only; never added to TELEGRAM_ALERT_TYPES.
+  SCANNER_ALERT: { inApp: false, email: false, telegram: false },
 };
 
 /**
