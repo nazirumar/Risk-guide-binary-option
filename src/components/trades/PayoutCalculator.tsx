@@ -29,11 +29,11 @@ export function PayoutCalculator() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Calculator className="h-4 w-4" />
-          Payout Calculator
+          Binary payout calculator
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="stake" className="text-xs">
               Stake ($)

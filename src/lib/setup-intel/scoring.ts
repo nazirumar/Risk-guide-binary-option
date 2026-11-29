@@ -328,14 +328,14 @@ export function computeSetupScore(args: ScoreComputationInput): ScoreComputation
     outcome = "NO_TRADE";
     reasons.push({
       code: "RISK_ENGINE_BLOCK",
-      message: "The Phase 4 risk engine returned BLOCK — no intelligence score can override it.",
+      message: "The risk engine returned BLOCK — no intelligence score can override it.",
       severity: "CRITICAL",
     });
   } else if (newsBlocked) {
     outcome = "NO_TRADE";
     reasons.push({
       code: "NEWS_BLACKOUT",
-      message: "An active mandatory news blackout (Phase 8) caps the outcome to NO_TRADE.",
+      message: "An active mandatory news blackout caps the outcome to NO_TRADE.",
       severity: "CRITICAL",
     });
   } else if (criticalContradictions) {
@@ -399,7 +399,7 @@ export function computeSetupScore(args: ScoreComputationInput): ScoreComputation
     reasons.push({
       code: "NEWS_DATA_UNPROVEN",
       message:
-        "Calendar data unavailable — news exposure is UNPROVEN (Phase 8 §7). Treated as a warning, never an allow.",
+        "Calendar data unavailable — news exposure is UNPROVEN. Treated as a warning, never an allow.",
       severity: "WARN",
     });
     if (outcome === "TRADE_CANDIDATE") outcome = "TRADE_CANDIDATE_WITH_WARNINGS";

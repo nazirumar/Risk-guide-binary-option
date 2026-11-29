@@ -1,3 +1,7 @@
-/** Phase 17 — canonical short URL for scanner candidate history. */
-export { default } from "@/app/app/forex/scanner/history/page";
+import { redirect } from "next/navigation";
+
 export const dynamic = "force-dynamic";
+
+export default function ScannerHistoryShortUrlPage() {
+  redirect("/app/forex/scanner/history");
+}

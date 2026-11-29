@@ -147,11 +147,11 @@ export function MarketDataClient() {
           <Card>
             <CardHeader className="pb-1">
               <CardTitle className="text-sm">
-                Overview (§16) — {data.providers.filter((p) => p.enabled).length}/
-                {data.providers.length} providers enabled
+                Overview — {data.providers.filter((p) => p.enabled).length}/{data.providers.length}{" "}
+                providers enabled
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-1 text-xs md:grid-cols-4">
+            <CardContent className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
               {data.providers.map((p) => (
                 <div key={p.id} className="rounded-md border border-border p-2">
                   <p className="font-semibold">{p.name}</p>
@@ -175,7 +175,7 @@ export function MarketDataClient() {
             <CardContent className="text-xs">
               {data.coverage.length === 0 && (
                 <p className="text-muted-foreground">
-                  No candles persisted yet — import CSV below or let the worker sync.
+                  No historical data yet — import a CSV below or wait for automatic sync.
                 </p>
               )}
               {data.coverage.map((c) => (
@@ -232,8 +232,8 @@ export function MarketDataClient() {
                   Credentials:{" "}
                   {p.requiresCredentials
                     ? p.credentialsConfigured.every((c) => c.set)
-                      ? "configured (presence only — values never leave the server)"
-                      : `missing env key(s): ${p.credentialsConfigured
+                      ? "configured (values are never displayed)"
+                      : `missing configuration: ${p.credentialsConfigured
                           .filter((c) => !c.set)
                           .map((c) => c.key)
                           .join(", ")}`
@@ -275,7 +275,7 @@ export function MarketDataClient() {
           <Card className="lg:col-span-2">
             <CardHeader className="pb-1">
               <CardTitle className="text-sm">
-                Registry settings (§17 — enable/priority; secrets stay in env)
+                Provider settings (enable/priority; credentials stored securely)
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
@@ -331,8 +331,8 @@ export function MarketDataClient() {
                 </div>
               ))}
               <p className="text-[10px] text-muted-foreground">
-                Failover policy defaults to PRIMARY_WITH_FALLBACK (§13). Provider credentials are
-                env-only — this UI stores preferences, never secrets.
+                Failover defaults to primary with fallback. Provider credentials are stored securely
+                — this page saves preferences only.
               </p>
             </CardContent>
           </Card>
@@ -343,7 +343,7 @@ export function MarketDataClient() {
         <>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Canonical instruments (§6)</CardTitle>
+              <CardTitle className="text-sm">Instrument registry</CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto text-xs">
               <table className="w-full">
@@ -373,7 +373,7 @@ export function MarketDataClient() {
           <Card>
             <CardHeader className="pb-1">
               <CardTitle className="text-sm">
-                Symbol mappings ({data.mappings.length}) — validated against spec evidence
+                Symbol mappings ({data.mappings.length}) — verified against reference data
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
@@ -456,7 +456,7 @@ export function MarketDataClient() {
       {tab === "history" && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Historical data (§10) — date ranges UTC</CardTitle>
+            <CardTitle className="text-sm">Historical data — date ranges in UTC</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto text-xs">
             {data.coverage.length === 0 && (
@@ -516,7 +516,7 @@ export function MarketDataClient() {
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-sm">
-              Alerts (§16) — disconnects, stale data, divergence, mapping errors
+              Alerts — disconnects, stale data, divergence, mapping errors
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-xs">
@@ -560,9 +560,7 @@ export function MarketDataClient() {
       {tab === "import" && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">
-              CSV historical import (§5C/§10) — validate before commit
-            </CardTitle>
+            <CardTitle className="text-sm">CSV historical import — review before import</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="flex flex-wrap items-end gap-2">

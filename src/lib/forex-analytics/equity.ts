@@ -108,7 +108,7 @@ export function computeEquityCurve(
   if (ordered.length === 0)
     notes.push("No closed trades — curves are empty until positions close.");
   notes.push(
-    "Equity curve is REALIZED-ONLY: no live prices exist in Phase 5, so unrealized P&L of open positions is NOT drawn (disclosed, not fabricated).",
+    "Equity curve is REALIZED-ONLY: live prices are not used, so unrealized P&L of open positions is NOT drawn (disclosed, not fabricated).",
   );
 
   return {

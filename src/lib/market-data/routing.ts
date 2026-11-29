@@ -51,9 +51,9 @@ export interface DivergenceResult {
 }
 
 /**
- * Compare two synchronized quote samples (§14). Providers legitimately differ
+ * Compare two synchronized quote samples. Providers legitimately differ
  * (liquidity, spreads, timing) — divergence within tolerance is NORMAL, only
- * exceeding configurable tolerance is flagged with evidence (§14).
+ * exceeding configurable tolerance is flagged with evidence.
  */
 export function compareQuotes(
   a: QuoteSample,
@@ -64,7 +64,7 @@ export function compareQuotes(
   const t = tolerance ?? defaultDivergenceTolerance(symbol);
   const reasons: string[] = [];
   const note =
-    "Providers legitimately differ (liquidity, broker spreads, quote timing). Divergence within tolerance is normal — only excessive divergence is flagged (§14).";
+    "Providers legitimately differ (liquidity, broker spreads, quote timing). Divergence within tolerance is normal — only excessive divergence is flagged.";
   const skew = Math.abs(a.timeMs - b.timeMs);
   const bid = a.bid != null && b.bid != null ? pips(a.bid - b.bid, symbol) : null;
   const ask = a.ask != null && b.ask != null ? pips(a.ask - b.ask, symbol) : null;
@@ -175,7 +175,7 @@ export function decideFailover(
       chosenProvider: null,
       reasons: [
         ...reasons,
-        "no secondary meets capability/freshness requirements — refuse unsafe switch (§13.7)",
+        "no secondary meets capability/freshness requirements — refuse unsafe switch",
       ],
       evidence: reasons.join("; "),
     };

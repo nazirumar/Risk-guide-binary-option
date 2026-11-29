@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
       subtitle="We'll email you a reset link"
       footer={
         <>
-          Remember it now?{" "}
+          Remember your password?{" "}
           <Link href="/login" className="font-medium text-primary hover:underline">
             Back to sign in
           </Link>

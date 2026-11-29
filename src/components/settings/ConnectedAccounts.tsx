@@ -49,7 +49,7 @@ export function ConnectedAccounts({
       <div>
         <h2 className="font-semibold">Connected accounts</h2>
         <p className="text-xs text-muted-foreground mt-1">
-          Manage OAuth providers linked to your RiskGuard account. Disconnect requires
+          Manage sign-in providers linked to your RiskGuard account. Disconnect requires
           re-authentication with your password.
         </p>
       </div>

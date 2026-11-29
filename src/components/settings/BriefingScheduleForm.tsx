@@ -63,7 +63,7 @@ export function BriefingScheduleForm({ defaults, timezone, optedIn }: Props) {
         </h2>
       </div>
       <p className="text-xs text-muted-foreground">
-        Times are in your account timezone ({timezone || "UTC"}). The cron runs every 15 minutes; a
+        Times are in your account timezone ({timezone || "UTC"}). We check every 15 minutes; a
         chosen 08:30 digest is sent in the 08:30–08:45 window.{" "}
         {optedIn
           ? "Change the channels above to stop receiving it."

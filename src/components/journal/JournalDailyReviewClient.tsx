@@ -131,7 +131,7 @@ export function JournalDailyReviewClient() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold">Daily / weekly / monthly review (§11)</h1>
+        <h1 className="text-xl font-bold">Daily / weekly / monthly review</h1>
         <a className="ml-auto text-sm text-primary underline" href="/app/forex-journal">
           ← Journal
         </a>
@@ -187,9 +187,7 @@ export function JournalDailyReviewClient() {
             </Button>
           </div>
           <details open>
-            <summary className="cursor-pointer font-semibold">
-              Pre-market / pre-period (§11)
-            </summary>
+            <summary className="cursor-pointer font-semibold">Pre-market / pre-period</summary>
             <div className="mt-1 grid gap-1 md:grid-cols-3">
               {PRE_FIELDS.map((f) => (
                 <div key={f}>
@@ -231,7 +229,7 @@ export function JournalDailyReviewClient() {
             </div>
           </details>
           <details open>
-            <summary className="cursor-pointer font-semibold">End of day / period (§11)</summary>
+            <summary className="cursor-pointer font-semibold">End of day / period</summary>
             <div className="mt-1 grid gap-1 md:grid-cols-3">
               {END_FIELDS.map((f) => (
                 <div key={f}>
@@ -273,7 +271,7 @@ export function JournalDailyReviewClient() {
 
       <Card>
         <CardHeader className="pb-1">
-          <CardTitle className="text-sm">Reusable templates (§11)</CardTitle>
+          <CardTitle className="text-sm">Reusable templates</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
           <div className="flex gap-1">

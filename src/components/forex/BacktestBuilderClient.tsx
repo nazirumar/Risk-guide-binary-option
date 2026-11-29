@@ -457,7 +457,7 @@ export function BacktestBuilderClient() {
       </Button>
       <p className="text-xs text-muted-foreground">
         Execution is chronological with no look-ahead; SL-before-TP is the conservative intrabar
-        policy; results are computed server-side.
+        policy.
       </p>
     </div>
   );

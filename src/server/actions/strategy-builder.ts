@@ -7,7 +7,7 @@
  * allow-listed deep validation that rejects unknown fields, prototype
  * pollution and over-complex trees (§18/§21). Backtests reuse the Phase 11
  * engine via the compiled-strategy registry (no competing engine, §14).
- * No live execution anywhere (§21).
+ * No live execution anywhere.
  */
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -1020,7 +1020,7 @@ export async function evaluateAtReplayCursorAction(raw: unknown) {
     news,
     risk: {
       allowed: true,
-      reason: "hard risk limits enforced by the backtest/replay engines (§21)",
+      reason: "hard risk limits enforced by the backtest/replay engines",
     },
   };
   const entryEval = evaluateGroup(entryRoot, input);

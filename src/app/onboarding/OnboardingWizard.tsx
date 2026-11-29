@@ -73,14 +73,17 @@ export function OnboardingWizard() {
     maxConsecutiveLosses: "3",
   });
 
-  // Sync the form's timezone with the detected browser value whenever it
-  // changes (i.e. on the second render after hydration). This is computed
-  // during render, not in an effect, to comply with the React Compiler's
-  // set-state-in-effect rule.
-  if (form.timezone !== browserTimezone && browserTimezone !== "UTC") {
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [timezoneSynced, setTimezoneSynced] = useState(false);
+
+  // Default to the detected browser timezone once after hydration. After that,
+  // the user's choice is authoritative. This render-phase update avoids the
+  // React Compiler's set-state-in-effect rule.
+  if (!timezoneSynced && browserTimezone !== "UTC" && form.timezone === "UTC") {
+    setTimezoneSynced(true);
     setForm((f) => ({ ...f, timezone: browserTimezone }));
   }
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
   const [error, setError] = useState<string | undefined>();
   const [success, setSuccess] = useState<string | undefined>();
   const [pending, startTransition] = useTransition();
@@ -196,23 +199,25 @@ export function OnboardingWizard() {
           label="Broker"
           htmlFor="broker"
           error={fieldErrors.broker}
-          hint="Where you actually trade — e.g. Quotex, PocketOption, Deriv, IQ Option."
+          hint="Where you actually trade — e.g. MT5, Exness, IC Markets, Pepperstone, Deriv."
         >
           <Input
             id="broker"
             value={form.broker}
             onChange={(e) => set("broker", e.target.value)}
             disabled={pending}
-            placeholder="Quotex"
+            placeholder="MT5"
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Account type" htmlFor="accountType">
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">Account type</legend>
             <div className="grid grid-cols-2 gap-1.5">
               {(["DEMO", "REAL"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={form.accountType === t}
                   onClick={() => set("accountType", t)}
                   className={`h-11 rounded-md border px-3 text-sm font-medium ${
                     form.accountType === t
@@ -225,7 +230,7 @@ export function OnboardingWizard() {
                 </button>
               ))}
             </div>
-          </Field>
+          </fieldset>
           <Field
             label="Starting balance"
             htmlFor="startingBalance"
@@ -249,7 +254,7 @@ export function OnboardingWizard() {
       {/* Step 3: Risk profile */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Step 3 · Risk profile (defaults shown)
+          Step 3 · Risk profile (pre-filled defaults)
         </h2>
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
           <strong>Discipline first.</strong> These defaults (2% per trade, 6% daily loss, 3

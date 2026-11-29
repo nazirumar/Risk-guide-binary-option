@@ -20,7 +20,7 @@ export function AuthShell({
 }) {
   return (
     <main className="min-h-screen flex flex-col bg-background text-foreground">
-      <div className="flex-1 flex items-center justify-center px-4 py-12">
+      <div className="flex-1 flex items-center justify-center px-4 py-12 sm:px-6">
         <div className="w-full max-w-md">
           <div className="flex flex-col items-center gap-3 mb-8 text-center">
             <Link href="/" className="inline-flex items-center gap-2 hover:opacity-80">
@@ -39,13 +39,13 @@ export function AuthShell({
         </div>
       </div>
 
-      <footer className="border-t border-border bg-background px-4 py-6">
+      <footer className="border-t border-border bg-background px-4 py-6 sm:px-6">
         <div className="max-w-md mx-auto rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
           <p className="flex items-start gap-2">
             <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Binary options carry high risk and most retail traders lose money. RiskGuard is a
-              discipline and tracking tool — not financial advice.
+              Binary options and forex trading carry high risk, and most retail traders lose money.
+              RiskGuard is a discipline and tracking tool — not financial advice.
             </span>
           </p>
         </div>

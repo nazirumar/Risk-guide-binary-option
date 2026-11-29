@@ -410,7 +410,7 @@ export async function buildStrategyRobustnessReportAction(raw: unknown) {
       runsReused: runs.length,
     },
     simulationAssumptions: {
-      note: "Phase 11 engine: next-bar-open fills, fixed spread/slippage/commission models, session + news blackout filters, risk gates.",
+      note: "Backtest engine: next-bar-open fills, fixed spread/slippage/commission models, session + news blackout filters, risk gates.",
     },
     training: wfResult
       ? {
@@ -567,7 +567,7 @@ export async function buildPortfolioRobustnessReportAction(raw: unknown) {
     classification,
     limitations: [
       "Portfolio-level classification reflects combined simulation evidence only (no walk-forward OOS isolation at portfolio level yet).",
-      "Monte Carlo results depend on assumptions and historical sample quality — not guarantees (§9).",
+      "Monte Carlo results depend on assumptions and historical sample quality — not guarantees.",
     ],
   };
   const record = await db.robustnessReport.create({

@@ -110,7 +110,7 @@ export function generateExplanation(def: StrategyDefinitionDoc): StrategyExplana
     filterBits.push(`trading restricted to sessions: ${def.filters.sessions.join(", ")}`);
   if (def.filters.newsBlackoutMinutes > 0)
     filterBits.push(
-      `no entries within ${def.filters.newsBlackoutMinutes} minutes of high-impact news (Phase 8 calendar)`,
+      `no entries within ${def.filters.newsBlackoutMinutes} minutes of high-impact news`,
     );
   if (def.filters.minAtrPoints != null)
     filterBits.push(`ATR at least ${def.filters.minAtrPoints} points`);
@@ -122,7 +122,7 @@ export function generateExplanation(def: StrategyDefinitionDoc): StrategyExplana
     "Breakeven-after-TP1 and trailing stops are NOT available: the backtesting simulator cannot modify a position's stop after entry.",
     "Condition statuses reflect the engines' documented definitions (e.g. order blocks use the last-opposite-candle rule) — these are research heuristics, not universal standards.",
     "Backtests fill entries at the NEXT bar's open with spread and slippage; SL/TP fill AT their levels.",
-    "A confluence/passed-conditions count is NOT a probability of winning (§16).",
+    "A confluence/passed-conditions count is NOT a probability of winning.",
   ];
   return {
     summary,
@@ -130,7 +130,7 @@ export function generateExplanation(def: StrategyDefinitionDoc): StrategyExplana
     exitLogic: `Position management: ${exitBits.join("; ")}.`,
     filters:
       filterBits.length > 0 ? `Filters: ${filterBits.join("; ")}.` : "No extra filters configured.",
-    riskRules: `Risk ${def.risk.riskPercentPerTrade}% of account per trade (sized by the Phase 3 engine); RR capped at ${def.risk.maxRR}R. The risk engine's BLOCK decisions always override signals (§21).`,
+    riskRules: `Risk ${def.risk.riskPercentPerTrade}% of account per trade; RR capped at ${def.risk.maxRR}R. The risk engine's BLOCK decisions always override signals.`,
     timeframes: `Entry ${def.meta.entryTimeframe}${def.meta.htfTimeframe ? ` · HTF ${def.meta.htfTimeframe}` : ""}${def.meta.ltfTimeframe ? ` · LTF ${def.meta.ltfTimeframe} (reserved)` : ""}.`,
     supportedMarkets: `Markets: ${def.meta.marketType}; instruments: ${def.meta.supportedInstruments.join(", ") || "any"}.`,
     knownLimitations: limitations,

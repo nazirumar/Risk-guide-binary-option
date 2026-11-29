@@ -26,7 +26,7 @@ export async function MarketNowWidget() {
           href="/app/market"
           className="text-xs text-primary underline-offset-4 hover:underline"
         >
-          Open dashboard →
+          Open market →
         </Link>
       </div>
 

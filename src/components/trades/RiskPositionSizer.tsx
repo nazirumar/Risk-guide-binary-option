@@ -19,7 +19,7 @@ export function RiskPositionSizer() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Calculator className="h-4 w-4" />
-          Risk Position Sizer
+          Binary stake sizer
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -54,7 +54,7 @@ export function RiskPositionSizer() {
             <span className="font-medium text-loss">${riskAmount.toFixed(2)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Max Stake (if risking this)</span>
+            <span className="text-muted-foreground">Amount at risk</span>
             <span className="font-medium">${riskAmount.toFixed(2)}</span>
           </div>
           <p className="text-xs text-muted-foreground pt-1">

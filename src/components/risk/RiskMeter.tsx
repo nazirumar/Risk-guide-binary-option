@@ -85,7 +85,7 @@ export function RiskMeter({ data }: { data: RiskMeterData }) {
           className={cn("text-xs font-medium tabular-nums", isLoss ? "text-loss" : "text-profit")}
         >
           {isLoss ? "−" : "+"}
-          {formatMoney(lossAmount, data.currency)} today
+          {formatMoney(dailyPL.abs(), data.currency)} today
         </span>
       </div>
 

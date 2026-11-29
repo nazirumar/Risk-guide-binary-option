@@ -148,9 +148,7 @@ export function StrategyLibraryClient() {
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">
-            Built-in templates (§13 — duplicate &amp; customize)
-          </CardTitle>
+          <CardTitle className="text-base">Built-in templates (duplicate and customize)</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-2 md:grid-cols-2">
           {templates.map((t) => (

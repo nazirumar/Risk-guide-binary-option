@@ -391,7 +391,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-sm">
-              Rejected signals ({results.rejected.length}) — explained (§5)
+              Rejected signals ({results.rejected.length}) — explained
             </CardTitle>
           </CardHeader>
           <CardContent className="max-h-40 space-y-0.5 overflow-y-auto text-[11px] text-muted-foreground">
@@ -428,7 +428,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
       {corr?.ok && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Strategy correlation matrix (§11)</CardTitle>
+            <CardTitle className="text-sm">Strategy correlation matrix</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto text-xs">
             <table className="w-full">
@@ -460,7 +460,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
       {attr?.ok && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Performance attribution (§13)</CardTitle>
+            <CardTitle className="text-sm">Performance attribution</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto text-xs">
             <table className="w-full">
@@ -525,9 +525,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
       {regime?.ok && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">
-              Market regime performance (§10 — deterministic labels)
-            </CardTitle>
+            <CardTitle className="text-sm">Market regime performance</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto text-xs">
             <table className="w-full">
@@ -572,7 +570,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-sm">
-              Portfolio risk snapshot (§12) — decision:{" "}
+              Portfolio risk snapshot — decision:{" "}
               <b className={riskSnap.decision === "ALLOW" ? "text-emerald-600" : "text-amber-600"}>
                 {riskSnap.decision}
               </b>
@@ -611,7 +609,7 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
       {/* Monte Carlo (§9) */}
       <Card>
         <CardHeader className="pb-1">
-          <CardTitle className="text-sm">Monte Carlo (§9 — seeded, reproducible)</CardTitle>
+          <CardTitle className="text-sm">Monte Carlo (seeded, reproducible)</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-2 text-xs">
           <div>
@@ -635,13 +633,13 @@ export function PortfolioDashboardClient({ portfolioId }: { portfolioId: string 
           {mcResult?.ok && (
             <div className="w-full">
               <p>
-                Final equity p5/p25/p50/p75/p95: {mcResult.result.finalEquity.p5} /{" "}
+                Final equity scenarios (low to high): {mcResult.result.finalEquity.p5} /{" "}
                 {mcResult.result.finalEquity.p25} / {mcResult.result.finalEquity.p50} /{" "}
                 {mcResult.result.finalEquity.p75} / {mcResult.result.finalEquity.p95}
               </p>
               <p>
-                Max DD p50/p95: {mcResult.result.maxDrawdownPercent.p50}% /{" "}
-                {mcResult.result.maxDrawdownPercent.p95}% · DD-limit breach risk:{" "}
+                Median / high-end drawdown: {mcResult.result.maxDrawdownPercent.p50}% /{" "}
+                {mcResult.result.maxDrawdownPercent.p95}% · chance of breaching the limit:{" "}
                 <b>{mcResult.result.breachProbabilityPercent}%</b> · profitable paths:{" "}
                 {mcResult.result.profitablePathsPercent}%
               </p>

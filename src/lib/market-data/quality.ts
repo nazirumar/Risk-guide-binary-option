@@ -1,7 +1,7 @@
 /**
  * Phase 16 — Data quality engine (spec §11) & freshness engine (spec §12).
  * Pure + deterministic. Every rejection/correction carries a reason; genuine
- * market-closure gaps are NEVER auto-discarded as errors (§11).
+ * market-closure gaps are NEVER auto-discarded as errors.
  */
 import type { Candle } from "./timeframes";
 import { timeframeMinutes, type Timeframe } from "./timeframes";
@@ -38,7 +38,7 @@ function finitePositive(v: number): boolean {
 
 /**
  * Validate a candle series (chronological, ascending). OHLC integrity,
- * timestamps, duplicates, gaps, statistical anomalies (§11). Returns status
+ * timestamps, duplicates, gaps, statistical anomalies. Returns status
  * + full issue list with reasons; a series with only warnings is
  * VALID_WITH_WARNINGS; errors → INVALID.
  */
@@ -54,12 +54,12 @@ export function validateCandles(
   let abnormalJumps = 0;
   let zeroVolume = 0;
   const note =
-    "Genuine market-closure gaps (weekend/holiday) are NOT counted as errors when declared via closureGapMinutes (§11).";
+    "Genuine market-closure gaps (weekend/holiday) are NOT counted as errors when declared via closureGapMinutes.";
 
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
     const idx = i;
-    // Price integrity (§11).
+    // Price integrity.
     for (const [field, v] of [
       ["open", c.open],
       ["high", c.high],
@@ -127,7 +127,7 @@ export function validateCandles(
         reason: "zero volume (provider may omit volume)",
       });
     }
-    // Timestamp integrity (§11).
+    // Timestamp integrity.
     if (!(c.time instanceof Date) || Number.isNaN(c.time.getTime())) {
       issues.push({
         candleIndex: idx,
@@ -173,7 +173,7 @@ export function validateCandles(
         }
       }
     }
-    // Statistical anomaly: abnormal price jump vs the previous close (§11).
+    // Statistical anomaly: abnormal price jump vs the previous close.
     if (
       i > 0 &&
       Number.isFinite(c.close) &&

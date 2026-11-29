@@ -131,8 +131,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
         <CardHeader>
           <CardTitle className="text-base">Candidate lifecycle controls</CardTitle>
           <CardDescription>
-            Review state changes your watchlist only. They do not place trades or override risk
-            checks.
+            Changing the status only updates this watchlist; it does not place a trade.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
@@ -190,7 +189,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
             <span>Expires: {formatUtc(candidate.expiresAt)}</span>
             <span>Risk: {candidate.riskStatus ?? "not recorded"}</span>
             <span>News risk: {candidate.newsRisk ?? "not recorded"}</span>
-            <span>Concentration group: {candidate.concentrationGroup}</span>
+            <span>Similar setups: {candidate.concentrationGroup}</span>
           </div>
         </CardContent>
       </Card>
@@ -198,9 +197,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
       <Card data-testid="scanner-candidate-plan">
         <CardHeader>
           <CardTitle className="text-base">Trade plan assumptions</CardTitle>
-          <CardDescription>
-            Illustrative levels only — no order is placed and no risk rule is bypassed.
-          </CardDescription>
+          <CardDescription>Illustrative levels only — no order is placed.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -338,7 +335,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
           <CardHeader>
             <CardTitle className="text-base">Risk context</CardTitle>
             <CardDescription>
-              Risk-engine blocks are advisory here and cannot be bypassed.
+              These checks inform research only; risk rules are applied when a trade is placed.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
@@ -361,7 +358,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
                     key={`${r.code}-${i}`}
                     className={r.action === "BLOCK" ? "text-loss" : "text-warning"}
                   >
-                    • {r.code}: {r.message} ({r.action})
+                    • {r.message} ({r.action === "BLOCK" ? "blocked" : "warning"})
                   </li>
                 ))
               )}
@@ -379,15 +376,15 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
         <CardHeader>
           <CardTitle className="text-base">Strategy evaluation</CardTitle>
           <CardDescription>
-            Immutable definition snapshot {strategy?.definitionHash ?? "not recorded"} — strategy
-            results are never re-read from a mutable definition.
+            Evaluated against the saved strategy version; later edits do not change this result.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
           <p className="text-muted-foreground">
-            Profile {strategy?.profile ?? "—"} · passed: {strategy?.passed ? "yes" : "no"} ·
-            required conditions {strategy?.requiredConditionsPassed ?? 0} passed /{" "}
-            {strategy?.requiredConditionsFailed ?? 0} failed
+            Strategy profile: {strategy?.profile ?? "—"} · Result:{" "}
+            {strategy?.passed ? "Passed" : "Failed"} · Required conditions met:{" "}
+            {strategy?.requiredConditionsPassed ?? 0} of{" "}
+            {(strategy?.requiredConditionsPassed ?? 0) + (strategy?.requiredConditionsFailed ?? 0)}
           </p>
           {strategy?.explanation ? <p>{strategy.explanation}</p> : null}
           <SimpleTable

@@ -84,8 +84,8 @@ export function JournalBehaviorClient() {
         </a>
       </div>
       <p className="text-xs text-muted-foreground">
-        Optional and strictly private (§5/§20). Observations are self-reports — not medical or
-        psychological diagnoses. Analytics describe co-occurrence, never causation.
+        Optional and strictly private. Observations are self-reports — not medical or psychological
+        diagnoses. Analytics describe co-occurrence, never causation.
       </p>
       {message && (
         <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
@@ -95,7 +95,7 @@ export function JournalBehaviorClient() {
 
       <Card>
         <CardHeader className="pb-1">
-          <CardTitle className="text-sm">Record an entry (§5)</CardTitle>
+          <CardTitle className="text-sm">Record an entry</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
           <div className="grid gap-2 md:grid-cols-4">
@@ -208,10 +208,10 @@ export function JournalBehaviorClient() {
           <div className="grid gap-4 lg:grid-cols-2">
             {(
               [
-                ["Performance by emotional state (§6)", r.byEmotion],
-                ["Performance by motivation (§6)", r.byMotivation],
-                ["After consecutive losses (§6)", r.afterConsecutiveLosses],
-                ["After consecutive wins (§6)", r.afterConsecutiveWins],
+                ["Performance by emotional state", r.byEmotion],
+                ["Performance by motivation", r.byMotivation],
+                ["After consecutive losses", r.afterConsecutiveLosses],
+                ["After consecutive wins", r.afterConsecutiveWins],
               ] as const
             ).map(([title, rows]) => (
               <Card key={title}>
@@ -269,7 +269,7 @@ export function JournalBehaviorClient() {
           </div>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Discipline summary (§6)</CardTitle>
+              <CardTitle className="text-sm">Discipline summary</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-1 text-xs md:grid-cols-4">
               <p>

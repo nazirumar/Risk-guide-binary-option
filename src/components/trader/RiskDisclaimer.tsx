@@ -30,17 +30,16 @@ export function RiskDisclaimer({
           {variant === "full" ? (
             <>
               <strong className="block font-semibold mb-1">Risk Disclaimer</strong>
-              Binary options and other short-term derivative products carry a high level of risk and
-              can result in the loss of your entire investment. The majority of retail traders lose
-              money. RiskGuard is a discipline and tracking tool only — it does not provide
-              financial advice, trade signals, or broker connectivity. Never trade with money you
-              cannot afford to lose. If you have a gambling problem, contact a local support
-              helpline.
+              Binary options and leveraged forex trading carry a high level of risk and can result
+              in the loss of your entire investment. The majority of retail traders lose money.
+              RiskGuard is a discipline and tracking tool only — it does not provide financial
+              advice, trade signals, or trade execution. Never trade with money you cannot afford to
+              lose. If you have a gambling problem, contact a local support helpline.
             </>
           ) : (
             <>
-              <strong>Risk:</strong> Binary options are high-risk; most retail traders lose money.
-              RiskGuard is a discipline tool, not financial advice.
+              <strong>Risk:</strong> Binary options and leveraged forex are high-risk; most retail
+              traders lose money. RiskGuard is a discipline tool, not financial advice.
             </>
           )}
         </span>

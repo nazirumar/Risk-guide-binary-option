@@ -152,7 +152,7 @@ export function Mt5ConnectionCenter({ overview }: { overview: OverviewT }) {
       {message ? <p className="rounded-md border p-3 text-sm">{message}</p> : null}
       {newToken ? (
         <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <strong>Token (shown ONCE — copy it into the local agent config now):</strong>
+          <strong>Token (shown once — paste it into your MT5 connector now):</strong>
           <code className="ml-2 break-all">{newToken}</code>
         </p>
       ) : null}
@@ -234,7 +234,7 @@ export function Mt5ConnectionCenter({ overview }: { overview: OverviewT }) {
           </div>
           {overview.connections.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No connections yet. Create one, then configure the local Windows agent with the token.
+              No connections yet. Create one, then enter its token in the MT5 connector.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -485,7 +485,7 @@ export function Mt5ConnectionCenter({ overview }: { overview: OverviewT }) {
               <strong className="tabular-nums">{overview.specsCount}</strong>
             </p>
             <p className="text-xs text-muted-foreground">
-              Malformed pushes never overwrite a valid spec; changes are versioned.
+              Invalid updates never replace a valid contract specification; changes are versioned.
             </p>
           </CardContent>
         </Card>

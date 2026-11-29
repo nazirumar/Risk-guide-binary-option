@@ -216,9 +216,8 @@ export function PortfolioEditorClient() {
                 </div>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Each strategy is added at its CURRENT version — the version is FROZEN into the
-                portfolio (§2). Later strategy edits create new versions and never alter this
-                portfolio.
+                Each strategy is added at its current version. Later strategy edits create new
+                versions and never alter this portfolio.
               </p>
               <div className="grid gap-2 md:grid-cols-2">
                 {strategies.map((s) => (
@@ -370,9 +369,9 @@ export function PortfolioEditorClient() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Portfolio risk &amp; conflicts (§5/§12)</CardTitle>
+              <CardTitle className="text-sm">Portfolio risk and conflicts</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-2 text-sm md:grid-cols-4">
+            <CardContent className="grid gap-2 text-sm md:grid-cols-2 xl:grid-cols-4">
               {(
                 [
                   ["maxOpenRiskPercent", "Max open risk %"],
@@ -415,7 +414,7 @@ export function PortfolioEditorClient() {
         <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Allocation (§4)</CardTitle>
+              <CardTitle className="text-sm">Allocation</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div>
@@ -460,8 +459,8 @@ export function PortfolioEditorClient() {
                 ))}
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Allocation is RESEARCH capital for simulation — not broker capital (§4). Position
-                sizing uses the Phase 3 engine through the simulator.
+                This is research capital for simulation, not broker capital. Position sizing follows
+                the broker's lot grid in the simulator.
               </p>
             </CardContent>
           </Card>

@@ -7,7 +7,7 @@
  * disabling and strategy/timeframe assignment are per-instrument and must be
  * saved explicitly; action messages render inline.
  */
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Play, Plus, Save, Trash2 } from "lucide-react";
 
@@ -81,13 +81,20 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
   const [message, setMessage] = useState<ActionMessage>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const dirtyRowsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setName(watchlist.name);
     setDescription(watchlist.description ?? "");
     setEnabled(watchlist.enabled);
     setSettingsJson(JSON.stringify(watchlist.settings ?? {}, null, 2));
-    setRows(toDrafts(watchlist));
+    setRows((current) => {
+      const incoming = toDrafts(watchlist);
+      const currentBySymbol = new Map(current.map((row) => [row.symbol, row]));
+      return incoming.map((row) =>
+        dirtyRowsRef.current.has(row.symbol) ? (currentBySymbol.get(row.symbol) ?? row) : row,
+      );
+    });
   }, [watchlist]);
 
   function report(res: { ok: boolean; message: string }, refresh = true) {
@@ -163,6 +170,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
         strategies: parseList(row.strategies),
         timeframes: parseList(row.timeframes),
       });
+      if (res.ok) dirtyRowsRef.current.delete(row.symbol);
       report(res);
       setBusy(null);
     });
@@ -183,6 +191,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
   }
 
   function patchRow(symbol: string, patch: Partial<RowDraft>) {
+    dirtyRowsRef.current.add(symbol);
     setRows((current) => current.map((r) => (r.symbol === symbol ? { ...r, ...patch } : r)));
   }
 
@@ -237,7 +246,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
         <CardHeader>
           <CardTitle className="text-base">Watchlist settings</CardTitle>
           <CardDescription>
-            The settings JSON is validated by the save action; unknown keys are ignored.
+            Advanced settings are checked when you save; unrecognized entries are ignored.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -92,7 +92,7 @@ export default async function DashboardPage() {
       }),
     ]);
 
-  // Compute loss streak.
+  // Consecutive losses power the risk meter; win streaks come from stats.
   let currentLossStreak = 0;
   for (const t of recentTradesForStreak) {
     if (t.result === "LOSS") currentLossStreak++;
@@ -104,8 +104,8 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
             {activeAccount.name} ({activeAccount.broker}) · {activeAccount.currency}
@@ -132,7 +132,7 @@ export default async function DashboardPage() {
       <BigWinDayPromptBanner />
 
       {/* Stat grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Balance"
           value={formatMoney(stats.balance, stats.currency)}
@@ -187,7 +187,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Total trades"
           value={stats.totalTrades}
-          delta={`Expectancy: ${stats.expectancy}/trade`}
+          delta={`Expectancy: ${formatMoney(stats.expectancy, stats.currency)}/trade`}
           icon={BookOpen}
         />
       </div>
@@ -223,7 +223,13 @@ export default async function DashboardPage() {
       <MarketNowWidget />
 
       <DailyGoalTracker
-        goalAmount={100}
+        goalAmount={
+          riskProfile?.dailyProfitTargetPercent
+            ? (Number(activeAccount.currentBalance) *
+                Number(riskProfile.dailyProfitTargetPercent)) /
+              100
+            : 100
+        }
         currentAmount={
           Number((stats as any).todayPL?.toString() || 0) > 0
             ? Number((stats as any).todayPL?.toString() || 0)
@@ -231,8 +237,11 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <TradingStreak currentStreak={currentLossStreak === 0 ? 0 : 0} bestStreak={0} />
+      <div className="grid grid-cols-1 gap-4">
+        <TradingStreak
+          currentStreak={Math.max(0, stats.currentStreak)}
+          bestStreak={stats.longestWinStreak}
+        />
       </div>
 
       <div className="space-y-2">
@@ -312,13 +321,11 @@ export default async function DashboardPage() {
             {stats.lastTrades.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`text-xs font-bold px-1.5 py-0.5 rounded ${t.direction === "CALL" ? "bg-profit/15 text-profit" : "bg-loss/15 text-loss"}`}
-                  >
-                    {t.direction}
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-bold text-muted-foreground">
+                    {t.direction === "CALL" || t.direction === "BUY" ? "Long" : "Short"}
                   </span>
                   <span className="font-mono text-sm truncate">{t.asset}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="hidden text-xs text-muted-foreground sm:inline">
                     {formatDate(t.openedAt, { withTime: true })}
                   </span>
                 </div>
@@ -326,7 +333,7 @@ export default async function DashboardPage() {
                   <span
                     className={`text-xs font-medium ${t.result === "WIN" ? "text-profit" : t.result === "LOSS" ? "text-loss" : "text-muted-foreground"}`}
                   >
-                    {t.result}
+                    {t.result.charAt(0) + t.result.slice(1).toLowerCase()}
                   </span>
                   <MoneyText amount={t.profitLoss} currency={stats.currency} signed />
                 </div>

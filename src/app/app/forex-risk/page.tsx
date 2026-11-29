@@ -30,8 +30,7 @@ export default async function ForexRiskPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Forex Risk Center</h1>
         <p className="text-sm text-muted-foreground">
-          Per-trade, daily, portfolio and drawdown risk — computed by the Phase 4 risk engine over
-          your open positions.
+          Per-trade, daily, portfolio and drawdown risk — calculated from your open positions.
         </p>
       </div>
       <ForexRiskCenterClient

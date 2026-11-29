@@ -10,9 +10,9 @@ import { ScannerNavTabs } from "@/components/forex/scanner/ScannerNavTabs";
 export default function ScannerLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          Phase 17 · research, not trade execution
+          Research only — no trade execution
         </p>
         <ScannerNavTabs />
       </div>

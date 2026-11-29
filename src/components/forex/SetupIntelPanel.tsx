@@ -252,9 +252,9 @@ export function SetupIntelPanel(props: Props) {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">
-          Decision support only — scores are computed SERVER-SIDE from the evidence you supply. A
-          high score never overrides the risk engine, an invalid stop, a mandatory news blackout or
-          missing critical data. It never promises profitability.
+          Decision support only — scores are computed from the evidence you supply. A high score
+          never overrides the risk engine, an invalid stop, a mandatory news blackout or missing
+          critical data. It never promises profitability.
         </p>
         {message && (
           <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
@@ -559,7 +559,7 @@ export function SetupIntelPanel(props: Props) {
                       .join(", ")}
                   </p>
                   <p className="text-muted-foreground">
-                    Evaluated {result.evaluatedAt.slice(0, 16).replace("T", " ")}Z · engine v
+                    Evaluated {result.evaluatedAt.slice(0, 16).replace("T", " ")}Z · rules v
                     {result.engineVersion}
                   </p>
                   <p className="text-muted-foreground">
@@ -747,13 +747,11 @@ export function SetupIntelPanel(props: Props) {
             {/* Risk + news summaries (reused engine results) */}
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-sm">
-                  Risk & news summary (authoritative engines)
-                </CardTitle>
+                <CardTitle className="text-sm">Risk and news summary</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-2 text-xs md:grid-cols-2">
                 <div>
-                  <p className="font-semibold">Phase 4 risk engine</p>
+                  <p className="font-semibold">Risk engine</p>
                   <p>
                     Outcome {result.riskSummary.outcome} (severity {result.riskSummary.severity})
                   </p>
@@ -767,7 +765,7 @@ export function SetupIntelPanel(props: Props) {
                   </p>
                 </div>
                 <div>
-                  <p className="font-semibold">Phase 8 news</p>
+                  <p className="font-semibold">News</p>
                   <p>
                     Outcome {result.newsSummary.outcome} · blackout{" "}
                     {result.newsSummary.blackoutStatus}

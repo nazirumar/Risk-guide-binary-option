@@ -62,8 +62,8 @@ export default async function ForexPlannerPage() {
         <h1 className="text-2xl font-bold tracking-tight">Forex Trade Planner</h1>
         <p className="text-sm text-muted-foreground">
           Prepare, validate and review trade plans before entering a position. RiskGuard never
-          places orders — plans are saved, server-side validated against your risk profile, and
-          tracked through execution to review.
+          places orders — plans are saved and validated against your risk profile, and tracked
+          through execution to review.
         </p>
       </div>
       <ForexPlannerClient

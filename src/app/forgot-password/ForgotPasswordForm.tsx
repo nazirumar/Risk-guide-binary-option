@@ -30,7 +30,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4" noValidate>
-      <Field label="Email" htmlFor="email" error={error}>
+      <Field label="Email" htmlFor="email">
         <Input
           id="email"
           name="email"

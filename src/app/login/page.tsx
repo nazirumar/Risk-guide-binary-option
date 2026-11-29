@@ -16,7 +16,9 @@ export default async function LoginPage({
   searchParams: Promise<{ from?: string; error?: string }>;
 }) {
   const sp = await searchParams;
-  const callbackUrl = sp.from ? encodeURIComponent(sp.from) : "/app/dashboard";
+  const from = sp.from;
+  const callbackUrl =
+    from && from.startsWith("/") && !from.startsWith("//") ? from : "/app/dashboard";
 
   // OAuth error → friendly message. Raw error codes are never surfaced.
   const errorMap: Record<string, string> = {

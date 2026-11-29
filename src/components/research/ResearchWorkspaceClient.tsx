@@ -503,14 +503,14 @@ export function ResearchWorkspaceClient() {
               </Button>
             </div>
             <p className="mt-2 text-[10px] text-muted-foreground">
-              Drawings are validated server-side per shape kind — never arbitrary content. Click two
-              candles to define a dealing range (first = swing high, second = swing low).
+              Drawings are limited to the supported shapes. Click two candles to define a dealing
+              range (first = swing high, second = swing low).
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="space-y-2 py-3 text-sm">
-            <p className="text-xs font-semibold">Research notes (§16)</p>
+            <p className="text-xs font-semibold">Research notes</p>
             <div className="flex flex-wrap gap-1">
               {RESEARCH_TAGS.map((t) => (
                 <button

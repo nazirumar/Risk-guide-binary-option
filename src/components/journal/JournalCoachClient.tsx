@@ -41,7 +41,7 @@ export function JournalCoachClient() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold">Performance coach (§13/§14)</h1>
+        <h1 className="text-xl font-bold">Performance coach</h1>
         <a className="ml-auto text-sm text-primary underline" href="/app/forex-journal">
           ← Journal
         </a>

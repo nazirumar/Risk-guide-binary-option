@@ -40,7 +40,7 @@ export function ScannerNavTabs() {
       }}
       data-testid="scanner-nav"
     >
-      <TabsList className="flex h-auto flex-wrap gap-1">
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-fit sm:justify-center">
         {TABS.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value} className="text-xs sm:text-sm">
             {tab.label}

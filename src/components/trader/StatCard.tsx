@@ -40,7 +40,7 @@ export function StatCard({
         </span>
         {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
       </div>
-      <div className="text-2xl font-bold tabular-nums tracking-tight">{value}</div>
+      <div className="text-xl font-bold tabular-nums tracking-tight sm:text-2xl">{value}</div>
       {delta && (
         <div
           className={cn(

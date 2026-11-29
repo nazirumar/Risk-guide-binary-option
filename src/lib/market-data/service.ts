@@ -121,7 +121,7 @@ export interface ProviderDescriptor {
 export const PROVIDER_DESCRIPTORS: ProviderDescriptor[] = [
   {
     id: "mt5",
-    name: "MT5 Local Agent (Phase 6, read-only)",
+    name: "MT5 Local Agent (read-only)",
     type: "MT5_AGENT",
     capabilities: [
       "QUOTES_BID_ASK",
@@ -391,9 +391,9 @@ export class MarketDataService {
   ): MarketDataEnvelope<Candle[]> {
     const stalenessWarning =
       freshness === "STALE" || freshness === "DISCONNECTED"
-        ? `Data is ${freshness.toLowerCase()} — NOT live. Risk-sensitive consumers must reject or downgrade (§12).`
+        ? `Data is ${freshness.toLowerCase()} — NOT live. Risk-sensitive consumers must reject or downgrade.`
         : cacheDecision === "STALE"
-          ? `Cached data (${Math.round((cacheAgeMs ?? 0) / 1000)}s old, source ${provider}) — not guaranteed live (§15).`
+          ? `Cached data (${Math.round((cacheAgeMs ?? 0) / 1000)}s old, source ${provider}) — not guaranteed live.`
           : null;
     return {
       canonical,

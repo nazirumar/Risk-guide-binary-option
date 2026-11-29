@@ -157,9 +157,9 @@ export function JournalAnalyticsClient() {
       {s && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">General performance (§9) — {s.reliability}</CardTitle>
+            <CardTitle className="text-sm">General performance — {s.reliability}</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-1 text-xs md:grid-cols-5">
+          <CardContent className="grid grid-cols-2 gap-2 text-xs lg:grid-cols-5">
             <p>
               Trades: <b>{s.totalTrades}</b> (closed {s.closedTrades})
             </p>
@@ -198,7 +198,7 @@ export function JournalAnalyticsClient() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Risk behavior (§9)</CardTitle>
+              <CardTitle className="text-sm">Risk behavior</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-1 text-xs">
               <p>
@@ -226,7 +226,7 @@ export function JournalAnalyticsClient() {
           </Card>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Execution behavior (§9)</CardTitle>
+              <CardTitle className="text-sm">Execution behavior</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-1 text-xs">
               <p>
@@ -257,7 +257,7 @@ export function JournalAnalyticsClient() {
       {res?.ok && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Performance breakdown (§10)</CardTitle>
+            <CardTitle className="text-sm">Performance breakdown</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-xs md:grid-cols-2">
             {Object.entries(res.breakdowns).map(([key, rows]) => (
@@ -285,9 +285,7 @@ export function JournalAnalyticsClient() {
               </details>
             ))}
             <details>
-              <summary className="cursor-pointer font-semibold">
-                R-multiple distribution (§10)
-              </summary>
+              <summary className="cursor-pointer font-semibold">R-multiple distribution</summary>
               <div className="mt-1 flex flex-wrap gap-2">
                 {res.rDistribution.map((b) => (
                   <span key={b.bucket} className="rounded border border-border px-1">
@@ -298,7 +296,7 @@ export function JournalAnalyticsClient() {
             </details>
             {res.mistakeCounts && Object.keys(res.mistakeCounts).length > 0 && (
               <details open>
-                <summary className="cursor-pointer font-semibold">Mistake frequency (§10)</summary>
+                <summary className="cursor-pointer font-semibold">Mistake frequency</summary>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {Object.entries(res.mistakeCounts)
                     .sort((a, b) => b[1] - a[1])

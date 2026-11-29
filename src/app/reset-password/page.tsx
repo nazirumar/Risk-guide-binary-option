@@ -19,7 +19,7 @@ export default async function ResetPasswordPage({
         }
       >
         <div className="text-sm text-muted-foreground text-center">
-          This reset link is missing the token. Please open the link from your email again, or{" "}
+          This reset link is incomplete. Please open the link from your email again, or{" "}
           <Link href="/forgot-password" className="text-primary hover:underline">
             request a new reset link
           </Link>

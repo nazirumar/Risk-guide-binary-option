@@ -226,7 +226,7 @@ export function MonitoringCenterClient() {
       )}
       {overview?.lastCycle && (
         <p className="text-xs text-muted-foreground">
-          Last cron cycle: {overview.lastCycle.status} · started{" "}
+          Last refresh: {overview.lastCycle.status} · started{" "}
           {overview.lastCycle.startedAt.slice(0, 16).replace("T", " ")}Z
           {overview.lastCycle.error ? ` · error: ${overview.lastCycle.error}` : ""}
         </p>

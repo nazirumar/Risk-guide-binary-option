@@ -1027,12 +1027,12 @@ export function ForexPlannerClient({
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Risk validation (server-side)</CardTitle>
+                <CardTitle className="text-base">Risk validation</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p className="text-xs text-muted-foreground">
-                  Save the plan first — validation runs the Phase 4 risk engine on the SERVER. The
-                  frontend never approves a plan.
+                  Save the plan first — validation checks the plan against your risk profile. Only
+                  the server can approve a plan.
                 </p>
                 {detail && <ValidationPanel detail={detail} />}
               </CardContent>
@@ -1392,9 +1392,7 @@ function ValidationPanel({ detail }: { detail: PlanDetailView }) {
         </p>
       )}
       <details>
-        <summary className="cursor-pointer text-xs text-muted-foreground">
-          Engine assumptions
-        </summary>
+        <summary className="cursor-pointer text-xs text-muted-foreground">Assumptions</summary>
         <ul className="list-disc space-y-0.5 pl-4 pt-1 text-xs text-muted-foreground">
           {(d.assumptions ?? []).map((a, i) => (
             <li key={i}>{a}</li>

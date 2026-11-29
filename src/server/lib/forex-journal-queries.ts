@@ -262,7 +262,7 @@ export async function getForexAnalytics(
     assumptions: [
       `Analytics cover closed positions only; ${open} open position(s) excluded (never treated as closed).`,
       "Session labels come from the trade's entry time (DST-aware); day/month buckets use the account timezone.",
-      "Equity curve is realized-only — Phase 5 has no live prices, so unrealized P&L is not drawn (disclosed).",
+      "Equity curve is realized-only — live prices are not used, so unrealized P&L is not drawn (disclosed).",
       ...metrics.notes,
       ...equity.notes,
       ...quality.notes,
@@ -330,6 +330,6 @@ export async function getForexPortfolio(userId: string, targetCurrency?: string)
   return {
     portfolio,
     binaryIsolationNote:
-      "Binary Options metrics are computed by their own provider and are never combined with forex price/P&L statistics (Phase 2 contract).",
+      "Binary Options metrics are computed by their own provider and are never combined with forex price/P&L statistics.",
   };
 }

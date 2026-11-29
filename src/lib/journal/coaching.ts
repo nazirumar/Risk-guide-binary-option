@@ -71,7 +71,7 @@ export function generateCoachingInsights(ctx: CoachingContext): {
     return {
       insights: [],
       summary,
-      note: `Only ${summary.closedTrades} closed trade(s) in the journal window — coaching requires at least ${MIN_SAMPLE} closed trades before any pattern is reported (§13: no manufactured insights). ${LIMITATIONS}`,
+      note: `Only ${summary.closedTrades} closed trade(s) in the journal window — coaching requires at least ${MIN_SAMPLE} closed trades before any pattern is reported No manufactured insights are reported. ${LIMITATIONS}`,
     };
   }
 

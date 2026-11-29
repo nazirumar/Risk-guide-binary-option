@@ -39,7 +39,7 @@ export function VerifyEmailForm({ initialToken, email }: { initialToken: string;
     setError(undefined);
     setMessage(undefined);
     if (!email) {
-      setError("Sign in again so we know which email to send to.");
+      setError("Enter your email on the sign-in page so we know where to send the link.");
       return;
     }
     const fd = new FormData();
@@ -54,10 +54,9 @@ export function VerifyEmailForm({ initialToken, email }: { initialToken: string;
     <div className="grid gap-4">
       <form onSubmit={onSubmit} className="grid gap-4" noValidate>
         <Field
-          label="Verification token"
+          label="Verification code"
           htmlFor="token"
-          error={error}
-          hint="If you used the email link, this field is already filled in."
+          hint="If you opened the link in your email, this is already filled in for you."
         >
           <Input
             id="token"
@@ -66,7 +65,7 @@ export function VerifyEmailForm({ initialToken, email }: { initialToken: string;
             value={token}
             onChange={(e) => setToken(e.target.value)}
             disabled={pending}
-            placeholder="Paste the token from your email"
+            placeholder="Paste the code from your email"
             className="font-mono text-sm"
           />
         </Field>

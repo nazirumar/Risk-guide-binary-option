@@ -250,7 +250,7 @@ export async function testProviderConnectionAction(raw: unknown) {
         connected: ok,
         latencyMs: Date.now() - started,
         detail: ok
-          ? `Phase 6 agent data present: ${candles} candles, ${quotes} quotes, newest ${newest?.time.toISOString().slice(0, 16) ?? "—"}`
+          ? `Managed data present: ${candles} candles, ${quotes} quotes, newest ${newest?.time.toISOString().slice(0, 16) ?? "—"}`
           : "no MT5 connection or no synced market data yet (connect an agent in MT5 settings)",
       };
     }

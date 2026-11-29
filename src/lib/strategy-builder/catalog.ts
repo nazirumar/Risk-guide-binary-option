@@ -2130,7 +2130,7 @@ def({
     if (!ctx.news || !ctx.news.available)
       return {
         status: "NO_DATA",
-        detail: "news calendar data unavailable — not treated as empty (§5K)",
+        detail: "news calendar data unavailable — not treated as empty",
       };
     const w = newsWindow(ctx, "high", int(p.minutes, 30));
     return w.blocked

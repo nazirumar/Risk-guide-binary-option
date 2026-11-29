@@ -92,7 +92,7 @@ export function JournalRulebookClient() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold">Trading rulebook (§12)</h1>
+        <h1 className="text-xl font-bold">Trading rulebook</h1>
         <a className="ml-auto text-sm text-primary underline" href="/app/forex-journal">
           ← Journal
         </a>
@@ -105,8 +105,8 @@ export function JournalRulebookClient() {
       {data?.ok && data.linkedRiskProfile && (
         <div className="rounded-md border border-blue-600/40 bg-blue-600/5 px-3 py-2 text-xs text-blue-800">
           Authoritative RiskProfile engine: risk {data.linkedRiskProfile.riskPerTradePercent}%/trade
-          · max daily loss {data.linkedRiskProfile.maxDailyLossPercent}% — hard restrictions remain
-          there (§12); this rulebook records personal reminders and is advisory.
+          · max daily loss {data.linkedRiskProfile.maxDailyLossPercent}% — hard limits remain
+          authoritative; this rulebook records personal reminders and is advisory.
         </div>
       )}
 

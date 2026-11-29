@@ -153,7 +153,7 @@ export async function importMt5Dataset(args: {
   if (rows.length === 0) {
     return {
       ok: false,
-      message: `No MT5 candles for ${args.symbol} ${args.timeframe} in that range on this connection. Sync historical data first (Phase 6 keeps M5 90d / H1-D 2y).`,
+      message: `No MT5 candles for ${args.symbol} ${args.timeframe} in that range on this connection. Sync historical data first (M5 covers 90 days; H1 and daily cover 2 years).`,
     };
   }
   const candles: Candle[] = rows.map((r) => ({

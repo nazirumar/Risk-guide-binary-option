@@ -332,7 +332,7 @@ export async function loadForexRiskContext(
   }
   if (openPositions.length > 0) {
     assumptions.push(
-      "No live market data in Phase 4: remaining stop-loss risk priced at ENTRY prices; unrealized P&L excluded from today's loss where prices are unavailable.",
+      "No live market data: remaining stop-loss risk priced at ENTRY prices; unrealized P&L excluded from today's loss where prices are unavailable.",
     );
   }
 
@@ -728,7 +728,7 @@ export async function evaluateForexTradeRisk(
 
   // ── Correlation (only with supplied data — none exists in Phase 4) ─────────
   const correlationAssumption =
-    "Correlation analysis inactive: no market-data provider is configured (spec §10 — no invented coefficients). The correlation engine activates automatically once a provider supplies return series.";
+    "Correlation analysis inactive: no market-data provider is configured (no invented coefficients). The correlation engine activates automatically once a provider supplies return series.";
 
   // ── Aggregate ──────────────────────────────────────────────────────────────
   const evaluations = [

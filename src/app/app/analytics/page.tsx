@@ -166,7 +166,7 @@ export default async function AnalyticsPage({
       />
 
       {/* Summary stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Net P/L"
           value={formatMoney(result.netProfit, "USD", { signed: true })}

@@ -35,7 +35,7 @@ export default async function MarketHeatmapPage() {
         <EmptyState
           icon={Grid3x3}
           title="No instruments yet"
-          description="The volatility heatmap needs at least one instrument with stored candles. Run the market-data worker to backfill candles, then recompute the heatmap."
+          description="The volatility heatmap needs at least one instrument with stored candles. Backfill historical candles, then recompute the heatmap."
         />
       </div>
     );

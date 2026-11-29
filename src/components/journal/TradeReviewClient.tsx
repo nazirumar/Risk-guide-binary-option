@@ -231,7 +231,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
           <p>
             Source: <b>{t.source}</b>
             {t.externalId ? ` (${t.externalId.slice(0, 18)})` : ""} — synced records are never
-            overwritten (§17).
+            overwritten.
           </p>
         </CardContent>
       </Card>
@@ -240,9 +240,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       {pc && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">
-              Plan vs actual execution (§4 — objective comparisons)
-            </CardTitle>
+            <CardTitle className="text-sm">Plan vs actual execution</CardTitle>
           </CardHeader>
           <CardContent className="text-xs">
             <p>
@@ -267,8 +265,8 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       {!pc && (
         <Card>
           <CardContent className="py-2 text-xs text-muted-foreground">
-            No TradePlan found for this symbol before entry — create plans in the Trade Planner (§4)
-            to enable objective plan-vs-actual comparison.
+            No plan found for this symbol before entry — create one in the Trade Planner to enable
+            objective plan-vs-actual comparison.
           </CardContent>
         </Card>
       )}
@@ -276,7 +274,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       {/* Execution quality (§8) */}
       <Card>
         <CardHeader className="pb-1">
-          <CardTitle className="text-sm">Execution quality (§8 — outcome-independent)</CardTitle>
+          <CardTitle className="text-sm">Execution quality</CardTitle>
         </CardHeader>
         <CardContent className="text-xs">
           {eq ? (
@@ -302,9 +300,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       {/* 10-question workflow (§3) */}
       <Card>
         <CardHeader className="pb-1">
-          <CardTitle className="text-sm">
-            Structured review workflow (§3 — drafts allowed)
-          </CardTitle>
+          <CardTitle className="text-sm">Structured review workflow (drafts allowed)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
           {QUESTIONS.map((q) => (
@@ -374,7 +370,9 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Mistakes (§7 — AUTO vs MANUAL separated)</CardTitle>
+            <CardTitle className="text-sm">
+              Mistakes (automatic vs manual shown separately)
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="flex flex-wrap gap-1">
@@ -421,7 +419,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
         </Card>
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Behavioral log (§5 — private &amp; optional)</CardTitle>
+            <CardTitle className="text-sm">Behavioral log (private and optional)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="grid grid-cols-2 gap-1">
@@ -471,7 +469,7 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Evidence &amp; attachments (§16)</CardTitle>
+            <CardTitle className="text-sm">Evidence and attachments</CardTitle>
           </CardHeader>
           <CardContent className="text-xs">
             {detail.attachments.map((a) => (
@@ -482,19 +480,19 @@ export function TradeReviewClient({ tradeId }: { tradeId: string }) {
             ))}
             {detail.attachments.length === 0 && (
               <p className="text-muted-foreground">
-                No attachments — upload via the Phase 5 trade drawer
-                (entry/exit/HTF/LTF/before/after kinds).
+                No attachments — upload from the trade drawer (entry/exit/HTF/LTF/before/after
+                kinds).
               </p>
             )}
             <p className="mt-1 text-[10px] text-muted-foreground">
-              Secure storage + ownership-checked access (Phase 5 infrastructure, reused §16).
+              Secure storage with ownership checks
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-sm">
-              Correction audit (§2 — originals never overwritten)
+              Correction audit (originals are never overwritten)
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs">

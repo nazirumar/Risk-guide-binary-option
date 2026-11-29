@@ -3,7 +3,10 @@ import { OnboardingWizard } from "./OnboardingWizard";
 
 export default function OnboardingPage() {
   return (
-    <AuthShell title="Welcome to RiskGuard" subtitle="Let's set you up in 3 quick steps">
+    <AuthShell
+      title="Welcome to RiskGuard"
+      subtitle="A few quick details to personalize your workspace"
+    >
       <OnboardingWizard />
     </AuthShell>
   );

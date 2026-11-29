@@ -218,7 +218,7 @@ export function TradeReviewClient() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardContent className="space-y-2 py-3 text-sm">
-            <p className="text-xs font-semibold">Review checklist (§18)</p>
+            <p className="text-xs font-semibold">Review checklist</p>
             {CHECKLIST.map((q) => (
               <div key={q}>
                 <Label className="text-xs text-muted-foreground">{q}</Label>
@@ -247,13 +247,13 @@ export function TradeReviewClient() {
               Save review note
             </Button>
             <p className="text-[10px] text-muted-foreground">
-              Review notes never change trade outcomes — they annotate, not alter (§18).
+              Review notes never change trade outcomes — they annotate, not alter.
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="py-3 text-sm">
-            <p className="text-xs font-semibold">Context as of ENTRY (no hindsight — §18)</p>
+            <p className="text-xs font-semibold">Context at entry (no hindsight)</p>
             <ul className="list-disc pl-4 text-xs text-muted-foreground">
               <li>
                 Regime at entry: <b className="text-foreground">{data.context.structure.regime}</b>

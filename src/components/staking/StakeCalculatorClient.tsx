@@ -490,8 +490,8 @@ export function StakeCalculatorClient({
               </div>
               <MonteCarloChart result={simResult} currency={currency} />
               <div className="text-xs text-muted-foreground">
-                P10: {formatMoney(simResult.p10EndingBalance, currency)} · P90:{" "}
-                {formatMoney(simResult.p90EndingBalance, currency)} · Ruined:{" "}
+                Low case: {formatMoney(simResult.p10EndingBalance, currency)} · High case:{" "}
+                {formatMoney(simResult.p90EndingBalance, currency)} · Bust outcomes:{" "}
                 {simResult.ruinedCount}/{simResult.numSimulations}
               </div>
             </>

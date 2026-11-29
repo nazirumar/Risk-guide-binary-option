@@ -85,7 +85,7 @@ export function ScannerCandidateTable({
 
   return (
     <div className="overflow-x-auto" data-testid="scanner-candidate-table">
-      <Table>
+      <Table className="min-w-[1100px]">
         <TableHeader>
           <TableRow>
             {ranked ? <TableHead>Rank</TableHead> : null}
@@ -96,7 +96,7 @@ export function ScannerCandidateTable({
             <TableHead>Score</TableHead>
             <TableHead>Quality / decision</TableHead>
             <TableHead>Data</TableHead>
-            <TableHead>R:R</TableHead>
+            <TableHead>Risk:reward</TableHead>
             <TableHead>Evaluated</TableHead>
             <TableHead>Detail</TableHead>
             {showActions ? <TableHead>Actions</TableHead> : null}

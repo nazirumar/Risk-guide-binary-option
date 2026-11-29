@@ -188,9 +188,7 @@ export default async function NewsPage({
         {articles.length === 0 ? (
           <div className="p-4" data-testid="news-briefing-empty">
             <p className="text-sm text-muted-foreground">
-              No briefing items yet. The news agent runs in the background (set{" "}
-              <code className="font-mono">NEWS_AGENT_ENABLED=true</code> in the worker) — the
-              calendar above is unaffected.
+              No briefing items yet. Briefings will appear here when they’re generated.
             </p>
           </div>
         ) : (

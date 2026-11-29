@@ -935,7 +935,7 @@ export function StrategyBuilderClient() {
         <div className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Sandbox preview (§14)</CardTitle>
+              <CardTitle className="text-sm">Sandbox preview</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div className="flex flex-wrap items-end gap-2">
@@ -974,7 +974,7 @@ export function StrategyBuilderClient() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => void onBacktest()} disabled={busy}>
-                  Run backtest (Phase 11 engine)
+                  Run backtest
                 </Button>
                 <Button
                   size="sm"
@@ -996,7 +996,7 @@ export function StrategyBuilderClient() {
           {explanation?.ok && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Auto-generated explanation (§9)</CardTitle>
+                <CardTitle className="text-sm">Auto-generated explanation</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <p>{explanation.explanation.summary}</p>
@@ -1026,7 +1026,7 @@ export function StrategyBuilderClient() {
           {preview?.ok && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Preview — sample signals (§16 evidence)</CardTitle>
+                <CardTitle className="text-sm">Preview — sample signals</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <p>
@@ -1063,7 +1063,7 @@ export function StrategyBuilderClient() {
           {issues && issues.status !== "INVALID" && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Validation report (§10)</CardTitle>
+                <CardTitle className="text-sm">Validation report</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1 text-xs">
                 {issues.issues.length === 0 && (

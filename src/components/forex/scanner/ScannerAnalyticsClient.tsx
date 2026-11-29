@@ -29,7 +29,7 @@ export function ScannerAnalyticsClient({ analytics }: { analytics: ScannerAnalyt
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Scanner analytics</h1>
         <p className="text-sm text-muted-foreground">
-          Descriptive counts over stored scanner records, plus integrity and no-lookahead checks.
+          Counts of saved scanner results and data-quality checks.
         </p>
       </div>
 
@@ -47,16 +47,16 @@ export function ScannerAnalyticsClient({ analytics }: { analytics: ScannerAnalyt
           tone={analytics.dataIntegrityWarnings > 0 ? "warn" : "ok"}
         />
         <StatCard
-          title="Lookahead checks passed"
+          title="Completed-candle checks passed"
           value={analytics.lookaheadChecksPassed}
           tone={analytics.lookaheadChecksPassed > 0 ? "ok" : "muted"}
         />
       </div>
 
       <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-        <strong className="text-foreground">No lookahead.</strong> Checked evaluations use completed
-        candles only — no future bars and no partial-candle assumptions. A failed or missing check
-        means the record is not treated as live research.
+        <strong className="text-foreground">Completed candles only.</strong> Checked evaluations use
+        completed candles only — no future bars and no partial-candle assumptions. Records with a
+        failed or missing check are not used for research.
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

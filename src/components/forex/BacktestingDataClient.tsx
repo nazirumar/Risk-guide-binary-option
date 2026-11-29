@@ -288,15 +288,13 @@ export function BacktestingDataClient() {
       {/* MT5 import (§4/§5) */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">
-            Import from MT5 sync (Phase 6 historical candles)
-          </CardTitle>
+          <CardTitle className="text-base">Import historical candles from MT5 sync</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {connections.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No MT5 connections — connect one via the MT5 sync page first (worker keeps M5 90d /
-              H1-D 2y of history).
+              No MT5 connections — connect one via the MT5 sync page first. Historical candles are
+              kept for 90 days (M5) and 2 years (H1–D).
             </p>
           ) : (
             <div className="flex flex-wrap items-end gap-2">

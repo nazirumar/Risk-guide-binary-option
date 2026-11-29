@@ -235,8 +235,8 @@ export function HeatmapGrid({
                           className="h-8 rounded flex items-center justify-center text-[10px] font-medium tabular-nums"
                           style={cellStyle(intensity)}
                           data-testid={`heat-cell-${weekday}-${h}`}
-                          title={`${dayLabel} ${String(h).padStart(2, "0")}:00 — avg ATR ${cell.avgAtrPercent.toFixed(3)}%, p20 ${cell.p20.toFixed(3)}%, p80 ${cell.p80.toFixed(3)}%, ${cell.sampleDays} day${cell.sampleDays === 1 ? "" : "s"} of samples`}
-                          aria-label={`${dayLabel} hour ${h}: avg ATR ${cell.avgAtrPercent.toFixed(2)} percent over ${cell.sampleDays} days`}
+                          title={`${dayLabel} ${String(h).padStart(2, "0")}:00 — average ATR ${cell.avgAtrPercent.toFixed(3)}%, typical range ${cell.p20.toFixed(3)}%–${cell.p80.toFixed(3)}%, ${cell.sampleDays} day${cell.sampleDays === 1 ? "" : "s"} of samples`}
+                          aria-label={`${dayLabel} hour ${h}: average ATR ${cell.avgAtrPercent.toFixed(2)} percent over ${cell.sampleDays} days`}
                         >
                           {cell.avgAtrPercent.toFixed(2)}
                         </div>
@@ -262,7 +262,7 @@ export function HeatmapGrid({
           aria-hidden="true"
         />
         <span>Higher volatility</span>
-        <span className="ml-2">· Each cell shows avg ATR% · sample days in tooltip</span>
+        <span className="ml-2">· Each cell shows average ATR · sample days in tooltip</span>
       </div>
 
       {/* Typically-active summary */}
@@ -276,18 +276,21 @@ export function HeatmapGrid({
         ) : (
           <>
             <p className="text-xs text-muted-foreground mb-2">
-              Ranked by peak (p80) ATR% — these windows historically show higher volatility. This is
-              descriptive of past data, not a suggestion of when to trade.
+              Ranked by the highest typical volatility on record — these windows historically show
+              higher volatility. This describes past data, not when to trade.
             </p>
             <ul className="space-y-1 text-xs" data-testid="heatmap-top-windows">
               {displayTop.map((w) => (
-                <li key={`${w.weekday}-${w.hourUtc}`} className="flex justify-between">
+                <li
+                  key={`${w.weekday}-${w.hourUtc}`}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5"
+                >
                   <span>
                     {WEEKDAY_LABELS[weekdayIndex(w.weekday)]} {String(w.hourUtc).padStart(2, "0")}
                     :00 {tzLabel}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
-                    p80 {w.p80.toFixed(3)}% · {w.sampleDays} days
+                    High-end ATR {w.p80.toFixed(3)}% · {w.sampleDays} days
                   </span>
                 </li>
               ))}

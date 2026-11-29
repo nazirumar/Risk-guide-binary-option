@@ -35,7 +35,9 @@ export function GoogleSignInButton({
   // present, else /app/dashboard (matches LoginPage's existing behavior).
   const dest =
     callbackUrl ??
-    (params.get("from") ? encodeURIComponent(params.get("from")!) : "/app/dashboard");
+    (params.get("from")?.startsWith("/") && !params.get("from")?.startsWith("//")
+      ? params.get("from")!
+      : "/app/dashboard");
 
   function onClick() {
     setError(undefined);

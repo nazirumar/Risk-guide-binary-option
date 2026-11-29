@@ -6,7 +6,7 @@
  * records are optional + private (§5/§20); analytics never silently mix
  * account currencies (§10); coaching is deterministic-first with an AI
  * narration layer that uses verified data only (§13/§14); MT5 integration is
- * read-only + idempotent, never overwriting manual journal notes (§17).
+ * read-only + idempotent, never overwriting manual journal notes.
  */
 import { z } from "zod";
 import Decimal from "decimal.js";
@@ -523,7 +523,7 @@ export async function autoDetectMistakesAction(raw: unknown) {
     ok: true as const,
     detected,
     persisted: parsed.data.persist && detected.length > 0,
-    note: "AUTO rules fire only on objective recorded evidence (§7) — manual declarations are separate.",
+    note: "AUTO rules fire only on objective recorded evidence — manual declarations are separate.",
   };
 }
 
@@ -726,7 +726,7 @@ export async function journalAnalyticsAction(raw: unknown) {
         : null,
     mistakeCounts,
     equity: currencies.length === 1 && f.accountId ? equityCurve(analytics, 10000) : null,
-    note: "Statistics handle empty datasets and small samples explicitly; reliability is reported per row (§9).",
+    note: "Statistics handle empty datasets and small samples explicitly; reliability is reported per row.",
   };
 }
 
@@ -960,7 +960,7 @@ export async function getRulebookAction() {
           maxDailyLossPercent: Number(riskProfile.maxDailyLossPercent),
         }
       : null,
-    note: "The rulebook records PERSONAL behavioral rules and reminders. Authoritative hard risk limits remain the RiskProfile risk engine (§12).",
+    note: "The rulebook records PERSONAL behavioral rules and reminders. Authoritative hard risk limits remain the RiskProfile risk engine.",
   };
 }
 
@@ -1308,7 +1308,7 @@ export async function mt5JournalReconciliationAction(raw: unknown) {
     },
   });
   if (accounts.length === 0)
-    return ACTION_FAIL("No MT5 accounts connected — nothing to reconcile (§17).");
+    return ACTION_FAIL("No MT5 accounts connected — nothing to reconcile.");
   // Closed TRADE deals (entryType OUT, BUY/SELL) in the window.
   const closedDeals = await db.mt5Deal.findMany({
     where: {
@@ -1358,7 +1358,7 @@ export async function mt5JournalReconciliationAction(raw: unknown) {
     missingCount: missing.length,
     matches,
     missing,
-    note: "READ-ONLY reconciliation over the Phase 6 MT5 tables via the native journalTradeId mapping. Missing deals can be imported idempotently (source=MT5_SYNC, externalId=mt5:<ticket>; only accounts mapped to a RiskGuard account) — manual journal records and behavioral notes are never touched (§17).",
+    note: "READ-ONLY reconciliation over the synchronized MT5 tables via the native journalTradeId mapping. Missing deals can be imported idempotently (source=MT5_SYNC, externalId=mt5:<ticket>; only accounts mapped to a RiskGuard account) — manual journal records and behavioral notes are never touched.",
   };
 }
 

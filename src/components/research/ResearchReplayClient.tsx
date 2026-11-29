@@ -312,7 +312,7 @@ export function ResearchReplayClient() {
           Market replay{" "}
           {mode === "BLIND" && (
             <span className="rounded bg-amber-600/20 px-2 py-0.5 text-xs text-amber-600">
-              BLIND — future hidden (server-enforced)
+              Blind mode — future candles hidden
             </span>
           )}
         </h1>
@@ -490,9 +490,7 @@ export function ResearchReplayClient() {
       <Card>
         <CardContent className="space-y-2 py-3 text-sm">
           <div className="flex flex-wrap items-end gap-2">
-            <p className="text-xs font-semibold">
-              Builder strategy evaluation at cursor (§15 — blind-safe)
-            </p>
+            <p className="text-xs font-semibold">Strategy evaluation at cursor (blind-safe)</p>
             <div className="ml-auto flex flex-wrap items-end gap-2">
               <div>
                 <Label className="text-xs">Strategy</Label>
@@ -559,8 +557,8 @@ export function ResearchReplayClient() {
                 </tbody>
               </table>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                Evaluation uses ONLY candles up to the replay cursor (server-enforced) —
-                passed-conditions count is not a probability of winning (§16).
+                Evaluation uses only candles up to the replay cursor — passing more conditions does
+                not mean a higher chance of winning.
               </p>
             </div>
           )}
@@ -619,8 +617,8 @@ export function ResearchReplayClient() {
               </Button>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Sizing uses the Phase 3 engine (floor-down broker grid). Invalid sides are rejected
-              server-side. Both SL and TP in one candle resolve SL-first (conservative).
+              Sizing follows the broker's lot grid (floor-down). Invalid sides are rejected. Both SL
+              and TP in one candle resolve SL-first (conservative).
             </p>
           </CardContent>
         </Card>

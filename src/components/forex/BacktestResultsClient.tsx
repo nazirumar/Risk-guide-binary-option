@@ -148,7 +148,7 @@ export function BacktestResultsClient() {
         a.download = res.filename;
         a.click();
         URL.revokeObjectURL(url);
-        setMessage("Trades exported (CSV cells are injection-escaped).");
+        setMessage("Trades exported.");
       } else setMessage(res.message);
     });
 

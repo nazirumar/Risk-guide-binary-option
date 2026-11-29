@@ -1,3 +1,7 @@
-/** Phase 17 — canonical short URL for scanner analytics. */
-export { default } from "@/app/app/forex/scanner/analytics/page";
+import { redirect } from "next/navigation";
+
 export const dynamic = "force-dynamic";
+
+export default function ScannerAnalyticsShortUrlPage() {
+  redirect("/app/forex/scanner/analytics");
+}

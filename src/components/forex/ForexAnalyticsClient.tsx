@@ -342,9 +342,7 @@ export function ForexAnalyticsClient({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">
-              Equity curve (realized only — no live prices in Phase 5)
-            </CardTitle>
+            <CardTitle className="text-sm">Equity curve (closed trades only)</CardTitle>
           </CardHeader>
           <CardContent>
             {equityData.length === 0 ? (

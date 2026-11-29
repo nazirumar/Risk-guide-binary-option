@@ -90,11 +90,11 @@ function pctDiff(planned: number, actual: number): number {
 
 const D = (v: number | null | undefined): Decimal => new Decimal(v ?? 0);
 
-/** Objective plan-vs-actual comparison (§4). Pure — no intent inference. */
+/** Objective plan-vs-actual comparison. Pure — no intent inference. */
 export function comparePlanToActual(plan: PlanSide, actual: ActualSide): PlanComparisonResult {
   const deviations: PlanDeviation[] = [];
   const note =
-    "Objective comparison of recorded plan vs execution. Deviation codes describe WHAT differed; intent is NEVER inferred from execution data alone — motivation comes only from the trader's own review (§4).";
+    "Objective comparison of recorded plan vs execution. Deviation codes describe WHAT differed; intent is NEVER inferred from execution data alone — motivation comes only from the trader's own review.";
   let checked = 0;
   let clean = 0;
   const push = (

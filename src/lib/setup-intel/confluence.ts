@@ -137,7 +137,7 @@ export function buildConfluenceReport(
   if (categories.find((c) => c.category === "NEWS")?.status === "CONFLICTED") {
     conflicting.push({
       code: "CONFLICT_NEWS",
-      message: "News blackout or high-impact exposure (Phase 8).",
+      message: "News blackout or high-impact exposure.",
       severity: "CRITICAL",
       explanation: "Mandatory news validation failed — this alone caps the outcome to NO_TRADE.",
     });
@@ -145,7 +145,7 @@ export function buildConfluenceReport(
   if (categories.find((c) => c.category === "RISK")?.status === "CONFLICTED") {
     conflicting.push({
       code: "CONFLICT_RISK_ENGINE",
-      message: "The Phase 4 risk engine returned a blocking decision.",
+      message: "The risk engine returned a blocking decision.",
       severity: "CRITICAL",
       explanation: "The risk engine is authoritative — no score can bypass it.",
     });

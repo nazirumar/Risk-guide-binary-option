@@ -14,7 +14,7 @@ export default async function VerifyEmailPage({
       subtitle={
         sp.email
           ? `Verification link sent to ${sp.email}`
-          : "Paste the verification token or click the link in your email"
+          : "Open the verification link in your email, or paste its code below"
       }
       footer={
         <Link href="/login" className="hover:underline">

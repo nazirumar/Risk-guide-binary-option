@@ -17,7 +17,7 @@ export default async function Mt5Page() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">MT5 Connection Center</h1>
         <p className="text-sm text-muted-foreground">
-          Read-only MetaTrader 5 synchronization via a local agent — the integration can never
+          Read-only MetaTrader 5 synchronization via a local connector — the integration can never
           place, modify or close orders.
         </p>
       </div>

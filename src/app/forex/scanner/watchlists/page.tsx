@@ -1,3 +1,7 @@
-/** Phase 17 — canonical short URL for scanner watchlists. */
-export { default } from "@/app/app/forex/scanner/watchlists/page";
+import { redirect } from "next/navigation";
+
 export const dynamic = "force-dynamic";
+
+export default function ScannerWatchlistsShortUrlPage() {
+  redirect("/app/forex/scanner/watchlists");
+}

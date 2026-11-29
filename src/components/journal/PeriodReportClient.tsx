@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Phase 15 — Weekly / monthly performance report (§15).
+ * Phase 15 — Weekly / monthly performance report.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,7 @@ export function PeriodReportClient({ kind }: { kind: "WEEKLY" | "MONTHLY" }) {
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">
-          {kind === "WEEKLY" ? "Weekly" : "Monthly"} performance report (§15)
+          {kind === "WEEKLY" ? "Weekly" : "Monthly"} performance report
         </h1>
         <a className="ml-auto text-sm text-primary underline" href="/app/forex-journal">
           ← Journal
@@ -106,7 +106,7 @@ export function PeriodReportClient({ kind }: { kind: "WEEKLY" | "MONTHLY" }) {
 
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm">Best / worst (§15)</CardTitle>
+              <CardTitle className="text-sm">Best / worst</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-2 text-xs md:grid-cols-3">
               {(["instruments", "strategies", "sessions"] as const).map((k) => (
@@ -132,9 +132,7 @@ export function PeriodReportClient({ kind }: { kind: "WEEKLY" | "MONTHLY" }) {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-sm">
-                  Mistake breakdown &amp; execution quality (§15)
-                </CardTitle>
+                <CardTitle className="text-sm">Mistake breakdown and execution quality</CardTitle>
               </CardHeader>
               <CardContent className="text-xs">
                 <div className="flex flex-wrap gap-1">
@@ -159,7 +157,7 @@ export function PeriodReportClient({ kind }: { kind: "WEEKLY" | "MONTHLY" }) {
             </Card>
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-sm">Behavioral observations (§15 — private)</CardTitle>
+                <CardTitle className="text-sm">Behavioral observations (private)</CardTitle>
               </CardHeader>
               <CardContent className="text-xs">
                 {res.behavioral ? (
@@ -192,7 +190,7 @@ export function PeriodReportClient({ kind }: { kind: "WEEKLY" | "MONTHLY" }) {
           <Card>
             <CardHeader className="pb-1">
               <CardTitle className="text-sm">
-                Coaching insights &amp; next-period objectives (§15)
+                Coaching insights and next-period objectives
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">

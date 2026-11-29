@@ -200,7 +200,7 @@ export function runSimulation(
       "Market orders decided on bar close fill at the NEXT bar's open with spread + adverse slippage; intents at the end of data are dropped with a recorded reason. SL/TP fill AT their levels (spread-adjusted).",
     intrabarPolicy:
       "CONSERVATIVE: a candle touching both SL and TP fills the STOP first — never the favorable outcome — and increments the run's ambiguous-intrabar counter.",
-    sizingPolicy: `${cfg.risk.sizingMethod} via the Phase 3 sizing engine, floored DOWN onto the broker volume grid; below-minimum lots SKIP the trade. Risk-based sizing without a stop is rejected (missing SL is never zero risk).`,
+    sizingPolicy: `${cfg.risk.sizingMethod} sizing, floored DOWN onto the broker volume grid; below-minimum lots SKIP the trade. Risk-based sizing without a stop is rejected (missing SL is never zero risk).`,
   };
 
   const state: SimState = {

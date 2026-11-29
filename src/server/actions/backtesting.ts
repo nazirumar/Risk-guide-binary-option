@@ -429,7 +429,7 @@ export async function compareRunsAction(runIds: unknown) {
       trades: s.results?.core.closedTrades ?? 0,
     })),
     warnings,
-    note: "No single metric crowns a winner — judge net return WITH drawdown, expectancy, cost impact and consistency together (§15).",
+    note: "No single metric crowns a winner — judge net return WITH drawdown, expectancy, cost impact and consistency together.",
   };
 }
 

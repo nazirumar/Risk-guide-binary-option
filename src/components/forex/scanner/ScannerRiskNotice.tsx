@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * the section (dashboard, watchlists, detail, settings, history, analytics).
  */
 export const SCANNER_RISK_DISCLAIMER =
-  "Decision-support research only. No trade execution. Scanner scores are not probabilities or guarantees. Stale/missing data is never presented as live. Risk-engine blocks cannot be bypassed.";
+  "Decision-support research only. No trade execution. Scanner scores are not probabilities or guarantees. Stale/missing data is never presented as live. Risk checks apply when a trade is placed.";
 
 export function ScannerRiskNotice({
   className,

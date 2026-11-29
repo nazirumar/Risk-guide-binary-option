@@ -138,8 +138,8 @@ export function ScannerSettingsClient({ config }: { config: Record<string, unkno
           <CardHeader>
             <CardTitle className="text-base">Scan controls</CardTitle>
             <CardDescription>
-              All optional features are off by default. Enabling the scanner never enables trade
-              execution or risk-rule overrides.
+              All optional features are off by default. Enabling the scanner only queues research
+              scans; it never places trades.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -262,8 +262,7 @@ export function ScannerSettingsClient({ config }: { config: Record<string, unkno
                 disabled={pending}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                No alert channel sends anything unless <code>alertPrefs.enabled</code> is true and
-                the corresponding channel is selected. Risk-engine blocks cannot be bypassed.
+                Alerts are sent only when you enable alerts and choose a channel.
               </p>
             </div>
           </CardContent>

@@ -139,7 +139,7 @@ export function evaluateDailyLoss(input: DailyLossInput): DailyLossEvaluation {
   const adjustedBaseline = input.dayStartValue + input.deposits - input.withdrawals;
   if (input.deposits !== 0 || input.withdrawals !== 0) {
     assumptions.push(
-      `Baseline adjusted for today's flows: +${input.deposits.toFixed(2)} deposits, −${input.withdrawals.toFixed(2)} withdrawals — flows are not P&L (§7).`,
+      `Baseline adjusted for today's flows: +${input.deposits.toFixed(2)} deposits, −${input.withdrawals.toFixed(2)} withdrawals — flows are not P&L.`,
     );
   }
 

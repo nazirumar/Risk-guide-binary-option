@@ -103,8 +103,7 @@ export function ScannerWatchlistsClient({ watchlists }: { watchlists: ScannerWat
         <CardHeader>
           <CardTitle className="text-base">Create watchlist</CardTitle>
           <CardDescription>
-            Symbols may be separated by commas, spaces or new lines. Limits are enforced by the save
-            action.
+            Symbols may be separated by commas, spaces or new lines. Limits apply when you save.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -42,7 +42,7 @@ export function RobustnessListClient() {
       </div>
       <p className="text-xs text-muted-foreground">
         Transparent, evidence-based classifications (ROBUST → LIKELY_OVERFITTED). The score is a
-        rule-based research heuristic — NOT a probability of future profitability (§7).
+        rule-based research heuristic — not a probability of future profitability.
       </p>
       <div className="grid gap-2 md:grid-cols-2">
         {rows?.ok &&

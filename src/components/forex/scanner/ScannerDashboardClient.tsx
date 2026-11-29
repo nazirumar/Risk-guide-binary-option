@@ -119,7 +119,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
           <Badge variant={enabled ? "default" : "secondary"} data-testid="scanner-enabled-state">
             {enabled ? "Scanner enabled" : "Scanner disabled"}
           </Badge>
-          <span className="text-xs text-muted-foreground">Engine {data.engineVersion}</span>
+          <span className="text-xs text-muted-foreground">Scanner engine v1</span>
         </div>
       </div>
 
@@ -140,29 +140,32 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="scanner-stats">
         <Card className="gap-1 p-4">
           <CardDescription>Candidates</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{analytics.totalCandidates}</CardTitle>
+          <CardTitle className="text-xl tabular-nums sm:text-2xl">
+            {analytics.totalCandidates}
+          </CardTitle>
         </Card>
         <Card className="gap-1 p-4">
           <CardDescription>Alerts sent</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{analytics.alertsSent}</CardTitle>
+          <CardTitle className="text-xl tabular-nums sm:text-2xl">{analytics.alertsSent}</CardTitle>
         </Card>
         <Card className="gap-1 p-4">
           <CardDescription>Data-integrity warnings</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{analytics.dataIntegrityWarnings}</CardTitle>
+          <CardTitle className="text-xl tabular-nums sm:text-2xl">
+            {analytics.dataIntegrityWarnings}
+          </CardTitle>
         </Card>
         <Card className="gap-1 p-4">
-          <CardDescription>Lookahead checks passed</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{analytics.lookaheadChecksPassed}</CardTitle>
+          <CardDescription>Completed-candle checks passed</CardDescription>
+          <CardTitle className="text-xl tabular-nums sm:text-2xl">
+            {analytics.lookaheadChecksPassed}
+          </CardTitle>
         </Card>
       </div>
 
       <Card data-testid="scanner-run-card">
         <CardHeader>
           <CardTitle className="text-base">Request a scan</CardTitle>
-          <CardDescription>
-            Scans are queued and processed in the background. A request never places a trade and
-            never bypasses risk rules.
-          </CardDescription>
+          <CardDescription>Scans run in the background and never place trades.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onRun} className="flex flex-wrap items-end gap-3">
@@ -268,7 +271,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
           <CardHeader>
             <CardTitle className="text-base">Alerts</CardTitle>
             <CardDescription>
-              All channels are off until explicitly enabled in Settings.
+              Alerts are off by default; enable a channel in Settings.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">

@@ -63,8 +63,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               : null
           }
         />
-        <main className="flex-1 px-3 sm:px-5 lg:px-8 py-4 sm:py-6 pb-20 sm:pb-6">{children}</main>
-        <footer className="px-3 sm:px-5 lg:px-8 py-3 border-t border-border">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8 lg:px-8">
+          {children}
+        </main>
+        <footer className="border-t border-border px-4 py-3 sm:px-6 lg:px-8">
           <RiskDisclaimer variant="compact" />
         </footer>
       </div>

@@ -116,7 +116,7 @@ export function RobustnessReportClient({ reportId }: { reportId: string }) {
       {composition && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Composition (frozen versions, §2)</CardTitle>
+            <CardTitle className="text-sm">Composition (frozen versions)</CardTitle>
           </CardHeader>
           <CardContent className="text-xs">
             {composition.map((l, i) => (
@@ -132,7 +132,7 @@ export function RobustnessReportClient({ reportId }: { reportId: string }) {
       {simulation && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Simulation (sample size never hidden, §14)</CardTitle>
+            <CardTitle className="text-sm">Simulation (sample size shown)</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-1 text-xs md:grid-cols-4">
             <p>
@@ -154,9 +154,7 @@ export function RobustnessReportClient({ reportId }: { reportId: string }) {
       {outOfSample && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">
-              Out-of-sample windows (§6 — untouched periods)
-            </CardTitle>
+            <CardTitle className="text-sm">Out-of-sample windows (untouched periods)</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto text-xs">
             <table className="w-full">
@@ -198,7 +196,7 @@ export function RobustnessReportClient({ reportId }: { reportId: string }) {
       {walkForward && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Walk-forward summary (§6)</CardTitle>
+            <CardTitle className="text-sm">Walk-forward summary</CardTitle>
           </CardHeader>
           <CardContent className="text-xs">
             {Object.entries(walkForward.summary).map(([k, v]) => (
@@ -218,7 +216,7 @@ export function RobustnessReportClient({ reportId }: { reportId: string }) {
       {sensitivity && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm">Parameter sensitivity (§8)</CardTitle>
+            <CardTitle className="text-sm">Parameter sensitivity</CardTitle>
           </CardHeader>
           <CardContent className="text-xs">
             <p>

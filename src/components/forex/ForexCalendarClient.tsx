@@ -765,7 +765,7 @@ function SettingsTab({
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">
-          News-risk rules (personal — spec §7: examples, not universal rules)
+          News-risk rules (personal examples, not universal rules)
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -834,7 +834,7 @@ function SettingsTab({
             />
           </div>
           <div className="space-y-1">
-            <Label>Risk-engine integration (§8)</Label>
+            <Label>Risk-engine integration</Label>
             <select
               aria-label="Risk engine mode"
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
@@ -892,7 +892,7 @@ function SettingsTab({
         </div>
 
         <div className="rounded-md border border-border p-3">
-          <p className="pb-2 text-sm font-semibold">Approaching-event notifications (§11)</p>
+          <p className="pb-2 text-sm font-semibold">Approaching-event notifications</p>
           <label className="flex items-center gap-2 pb-2 text-sm">
             <input
               type="checkbox"

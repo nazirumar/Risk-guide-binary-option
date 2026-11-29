@@ -225,7 +225,7 @@ export function analyzeLiquidity(input: SetupEvaluationInput, ctx: AnalyzerConte
       [],
       ["liquidity observations (sweeps, equal highs/lows, PDH/PDL/PWH/PWL tests)"],
       [],
-      "No liquidity information supplied — sweeps and liquidity context are NOT inferred from unavailable data (spec §3C).",
+      "No liquidity information supplied — sweeps and liquidity context are NOT inferred from unavailable data .",
     );
   }
 
@@ -493,7 +493,7 @@ export function analyzeRisk(input: SetupEvaluationInput, ctx: AnalyzerContext): 
     evidence,
     missing,
     contradictions,
-    `Phase 4 risk decision ${risk.outcome} (severity ${risk.severity}) — the intelligence layer NEVER overrides it. Score ${score}/${max}.`,
+    `Risk decision ${risk.outcome} (severity ${risk.severity}) — the intelligence layer NEVER overrides it. Score ${score}/${max}.`,
   );
 }
 
@@ -511,9 +511,9 @@ export function analyzeNews(ctx: AnalyzerContext): CategoryScore {
       0,
       "MISSING",
       [],
-      ["Phase 8 news evaluation"],
+      ["News evaluation"],
       [],
-      "No news evaluation attached — the server orchestrator supplies it from the Phase 8 calendar integration.",
+      "No news evaluation attached — the server orchestrator supplies it from the calendar integration.",
     );
   }
   const evidence: EvidenceItem[] = [];
@@ -538,7 +538,7 @@ export function analyzeNews(ctx: AnalyzerContext): CategoryScore {
     score = 3;
     status = "MISSING";
     contradictions.push(
-      "Calendar data unavailable/stale — news validation is mandatory, so exposure is UNPROVEN (Phase 8 §7)",
+      "Calendar data unavailable/stale — news validation is mandatory, so exposure is UNPROVEN",
     );
   } else {
     score = max;
@@ -553,7 +553,7 @@ export function analyzeNews(ctx: AnalyzerContext): CategoryScore {
     evidence,
     [],
     contradictions,
-    `Phase 8 news decision ${news.outcome}, blackout ${news.blackoutStatus}. Score ${score}/${max}.`,
+    `News decision ${news.outcome}, blackout ${news.blackoutStatus}. Score ${score}/${max}.`,
   );
 }
 

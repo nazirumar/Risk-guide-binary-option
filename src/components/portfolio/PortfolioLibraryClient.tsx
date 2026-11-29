@@ -62,7 +62,7 @@ export function PortfolioLibraryClient() {
       </div>
       <p className="text-xs text-muted-foreground">
         Research &amp; simulation only — no live broker execution. Portfolios reference EXACT
-        strategy versions; editing a strategy later never silently alters past results (§2).
+        strategy versions; editing a strategy later never silently alters past results.
       </p>
       {message && (
         <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">

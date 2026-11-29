@@ -70,8 +70,7 @@ export function ScannerEvidencePanel({
       <div>
         <h3 className="mb-1 text-sm font-semibold">Score component breakdown</h3>
         <p className="mb-2 text-xs text-muted-foreground">
-          Relative evidence weight after correlated-evidence de-duplication. This is a ranking
-          heuristic, not a probability of a winning trade.
+          Weight after combining overlapping signals. This ranks ideas; it is not a win probability.
         </p>
         <div className="overflow-x-auto rounded-md border border-border">
           <Table data-testid="scanner-score-components">
@@ -95,7 +94,7 @@ export function ScannerEvidencePanel({
                         {c.codes.join(", ") || "—"}
                       </TableCell>
                       <TableCell className="tabular-nums text-xs">
-                        raw {c.raw} × {c.weight} = {c.weighted.toFixed(2)}
+                        {c.weighted.toFixed(2)} points
                       </TableCell>
                       <TableCell>
                         <Badge variant={statusTone(c.status)}>{c.status}</Badge>
@@ -130,7 +129,7 @@ export function ScannerEvidencePanel({
       </div>
 
       <div>
-        <h3 className="mb-1 text-sm font-semibold">Evidence with provenance</h3>
+        <h3 className="mb-1 text-sm font-semibold">Evidence and sources</h3>
         <p className="mb-2 text-xs text-muted-foreground">
           Every observation records its source, timeframe and UTC observation time. Missing data is
           labelled — it is never treated as live.

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Field, FormError } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [error, setError] = useState<string | undefined>();
   const [pending, startTransition] = useTransition();
   const router = useRouter();
-  const params = useSearchParams();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,18 +24,25 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         redirect: false,
         callbackUrl,
       });
-      if (!res || res.error) {
-        setError("Invalid email or password.");
+      if (!res) {
+        setError("Sign-in failed. Please try again.");
+        return;
+      }
+      if (res.error) {
+        setError(
+          res.error === "EMAIL_NOT_VERIFIED"
+            ? "Please verify your email before signing in."
+            : "Invalid email or password.",
+        );
         return;
       }
       if (!res.url) {
         setError("Sign-in failed. Please try again.");
         return;
       }
-      // Push to the callback URL — middleware will route to /app/onboarding
-      // or /app/dashboard based on session state.
-      const dest = params.get("from") ?? "/app/dashboard";
-      router.push(dest);
+      // Push to the validated callback URL — the proxy routes to onboarding
+      // or the dashboard based on session state.
+      router.push(callbackUrl);
       router.refresh();
     });
   }

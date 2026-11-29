@@ -482,7 +482,7 @@ export function ForexCalculatorsClient({
                 </Field>
                 <Field
                   label="Est. costs per lot (round turn)"
-                  hint="Blank = spec commission × 2, else 0"
+                  hint="Leave blank to use the default round-turn commission."
                 >
                   <Input
                     className={inputCls}
