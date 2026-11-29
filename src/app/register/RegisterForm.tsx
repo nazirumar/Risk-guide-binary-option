@@ -126,8 +126,8 @@ export function RegisterForm() {
           disabled={pending}
         />
         <label htmlFor="acceptTerms" className="text-xs text-muted-foreground leading-relaxed">
-          I understand that binary options are high risk and that RiskGuard is a tracking tool — not
-          financial advice.
+          I understand that binary options and forex trading are high risk and that RiskGuard is a
+          tracking tool — not financial advice.
         </label>
       </div>
       {fieldErrors.acceptTerms && (

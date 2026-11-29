@@ -7,9 +7,11 @@
 ## Mission
 
 RiskGuard is a **professional money-management and risk-management web app for
-binary options traders**. It exists to enforce discipline, track money with
-mathematical precision, and surface the analytics that actually move a trader's
-long-term edge — win rate, expectancy, drawdown, break-even, and lockouts.
+binary options and forex traders**. It exists to enforce discipline, track money
+with mathematical precision, and surface the analytics that actually move a
+trader's long-term edge — win rate, expectancy, drawdown, break-even, and
+lockouts. Binary and forex math stay market-separate; the scanner is research
+only and never executes trades.
 
 ## Tech Stack
 

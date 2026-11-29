@@ -39,7 +39,7 @@ test.describe("Phase 2 auth flow", () => {
     await page.getByLabel("Confirm password").fill(password);
     await page
       .getByRole("checkbox", {
-        name: /binary options are high risk/i,
+        name: /binary options and forex trading are high risk/i,
       })
       .check();
     await page.getByRole("button", { name: "Create account" }).click();

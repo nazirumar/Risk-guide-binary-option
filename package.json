@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "bun@1.4.4",
-  "description": "RiskGuard — professional money & risk management app for binary options traders",
+  "description": "RiskGuard — professional money & risk management app for binary options and forex traders",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "prisma generate && next build && node scripts/copy-standalone.mjs",

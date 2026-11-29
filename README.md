@@ -1,14 +1,18 @@
 # RiskGuard
 
-> Discipline-first money & risk management web app for binary options traders.
+> Discipline-first money & risk management web app for binary options and forex traders.
 >
-> ⚠️ **Risk Disclaimer**: Binary options are high-risk and most retail traders
-> lose money. RiskGuard is a tracking and discipline tool — **not financial
-> advice and not a broker**.
+> ⚠️ **Risk Disclaimer**: Binary options and leveraged forex trading are
+> high-risk and most retail traders lose money. RiskGuard is a tracking and
+> discipline tool — **not financial advice, not a broker, and never trade
+> execution**.
 
-RiskGuard helps you size stakes, enforce daily loss limits, visualize equity &
-drawdown, keep a tamper-proof trade journal, and stay honest about your real
-edge. Built with Next.js 16 + TypeScript + Prisma + Tailwind + shadcn/ui.
+RiskGuard helps you size stakes and forex risk, enforce daily loss limits,
+visualize equity & drawdown, keep a tamper-proof journal for both markets, and
+stay honest about your real edge. Includes forex planning, risk, research,
+scanner, backtesting, and MT5 sync. Built with Next.js 16 + TypeScript + Prisma
+
+- Tailwind + shadcn/ui.
 
 ## Features
 

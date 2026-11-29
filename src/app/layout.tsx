@@ -17,12 +17,15 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://risk-guide-binary-option.vercel.app"),
-  title: "RiskGuard — Money Management for Binary Options Traders",
+  title: "RiskGuard — Money & Risk Management for Binary Options and Forex Traders",
   description:
-    "RiskGuard is a discipline-first money & risk management app for binary options traders. Track trades, enforce daily limits, visualize equity, and stay in control.",
+    "RiskGuard is a discipline-first money & risk management app for binary options and forex traders. Track trades, enforce daily limits, size forex risk, scan watchlists, and stay in control.",
   keywords: [
     "RiskGuard",
     "binary options",
+    "forex",
+    "forex risk management",
+    "forex scanner",
     "money management",
     "risk management",
     "trading journal",
@@ -40,7 +43,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   openGraph: {
     title: "RiskGuard",
-    description: "Money & risk management for binary options traders",
+    description: "Money & risk management for binary options and forex traders",
     siteName: "RiskGuard",
     type: "website",
     images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "RiskGuard" }],
@@ -48,7 +51,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "RiskGuard",
-    description: "Money & risk management for binary options traders",
+    description: "Money & risk management for binary options and forex traders",
     images: ["/icon-512.png"],
   },
 };

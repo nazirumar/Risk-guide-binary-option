@@ -367,10 +367,10 @@ export function StatementImportPanel({ accounts, recentBatches }: Props) {
       >
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          Trading binary options involves substantial risk. Imported data is for journaling and
-          self-review only — it is not financial advice and past results do not guarantee future
-          outcomes. Always verify imported rows against your broker statement before relying on
-          them.
+          Trading binary options and forex involves substantial risk. Imported data is for
+          journaling and self-review only — it is not financial advice and past results do not
+          guarantee future outcomes. Always verify imported rows against your broker statement
+          before relying on them.
         </span>
       </footer>
     </div>

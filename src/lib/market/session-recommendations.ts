@@ -30,7 +30,7 @@ export const SESSION_INFO: Record<SessionKey, { name: string; focus: string[]; a
     name: "London–New York Overlap",
     focus: ["EUR_USD", "GBP_USD", "USD_JPY", "AUD_USD"],
     advice:
-      "Peak liquidity. Often the best window for binary options. Focus on EUR/USD & GBP/USD first.",
+      "Peak liquidity. Often the best window for binary options and forex. Focus on EUR/USD & GBP/USD first.",
   },
   OFF_HOURS: {
     name: "Off-Hours",

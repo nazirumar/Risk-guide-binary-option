@@ -1,16 +1,26 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
-import { ShieldCheck, TrendingUp, AlertTriangle, Lock, BookOpen, BarChart3 } from "lucide-react";
+import {
+  ShieldCheck,
+  TrendingUp,
+  AlertTriangle,
+  Lock,
+  BookOpen,
+  BarChart3,
+  Radar,
+  Layers,
+} from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 
 /**
- * Phase 2 landing page. Authenticated + onboarded users get redirected to
- * /app/dashboard; everyone else sees the marketing landing with links to
- * /login and /register. The risk disclaimer footer stays (PROJECT_RULES.md
- * rule #11).
+ * Public landing page. Authenticated + onboarded users go to /app/dashboard;
+ * everyone else sees the marketing landing with links to /login and /register.
+ * RiskGuard now covers BOTH Binary Options and Forex, and the copy below must
+ * stay market-neutral: binary math and forex math are kept separate in the app.
+ * The risk disclaimer footer stays (PROJECT_RULES.md rule #11).
  */
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -28,14 +38,24 @@ export default async function Home() {
             <span className="text-2xl font-bold tracking-tight">RiskGuard</span>
           </div>
 
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium">
+            <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-primary">
+              Binary Options
+            </span>
+            <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-primary">
+              Forex
+            </span>
+            <span className="text-muted-foreground">One discipline system. Two markets.</span>
+          </div>
+
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
-            Discipline-first money management for binary options traders
+            Discipline-first money &amp; risk management for Binary Options and Forex traders
           </h1>
 
           <p className="text-lg text-muted-foreground max-w-2xl">
-            RiskGuard helps you size stakes, enforce daily loss limits, visualize your equity curve,
-            and keep a tamper-proof trade journal. Built so the math always adds up — and the
-            discipline never breaks.
+            RiskGuard helps you size stakes and forex risk, enforce daily loss limits, visualize
+            your equity curve, and keep a tamper-proof trade journal across both markets. Built so
+            the math always adds up — and the discipline never breaks.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 mt-2 w-full sm:w-auto">
@@ -56,8 +76,13 @@ export default async function Home() {
 
       {/* Feature preview */}
       <section className="border-t border-border bg-muted/30 px-6 py-12">
-        <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
+            {
+              icon: Layers,
+              title: "Two markets, one system",
+              body: "Binary Options and Forex accounts stay separate. Rules, risk, and analytics use the right math for each market.",
+            },
             {
               icon: Lock,
               title: "Risk rules & lockouts",
@@ -71,12 +96,17 @@ export default async function Home() {
             {
               icon: BookOpen,
               title: "Trade journal",
-              body: "Fast, mobile-first trade entry. Tag emotion, strategy, asset. Filter everything.",
+              body: "Fast, mobile-first trade entry for both markets. Tag emotion, strategy, asset, and filter everything.",
+            },
+            {
+              icon: Radar,
+              title: "Forex research & scanner",
+              body: "Watchlists, opportunity scoring, planner, backtesting, and MT5 sync on completed candles only. No trade execution.",
             },
             {
               icon: BarChart3,
               title: "Analytics that matter",
-              body: "Win rate, break-even, expectancy, profit factor. By asset, hour, weekday, emotion.",
+              body: "Win rate, break-even, expectancy, profit factor, and forex metrics. By asset, hour, weekday, and emotion.",
             },
             {
               icon: AlertTriangle,
@@ -108,18 +138,16 @@ export default async function Home() {
             <AlertTriangle className="size-5 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               <strong className="block font-semibold">Risk Disclaimer</strong>
-              Binary options and other short-term derivative products carry a high level of risk and
-              can result in the loss of your entire investment. The majority of retail traders lose
-              money. RiskGuard is a discipline and tracking tool only — it does not provide
-              financial advice, trade signals, or broker connectivity. Never trade with money you
-              cannot afford to lose. If you have a gambling problem, contact a local support
-              helpline.
+              Binary options and leveraged forex trading carry a high level of risk and can result
+              in the loss of your entire investment. The majority of retail traders lose money.
+              RiskGuard is a discipline and tracking tool only — it does not provide financial
+              advice, trade signals, or trade execution. Never trade with money you cannot afford to
+              lose. If you have a gambling problem, contact a local support helpline.
             </span>
           </p>
         </div>
         <p className="text-xs text-muted-foreground text-center mt-4">
-          RiskGuard · Phase 2 — Auth + onboarding live ·{" "}
-          <span className="tabular-nums">v0.2.0</span>
+          RiskGuard · Built for Binary Options + Forex · Decision support only
         </p>
       </footer>
     </main>

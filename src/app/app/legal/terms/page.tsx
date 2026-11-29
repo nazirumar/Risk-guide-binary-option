@@ -19,16 +19,17 @@ export default function TermsPage() {
       </p>
       <h2>2. Service Description</h2>
       <p>
-        RiskGuard is a money-management and risk-management tool for binary options traders. It
-        provides trade journaling, analytics, discipline tracking, and educational features. It is{" "}
-        <strong>not</strong> a financial advisor, broker, or trading platform.
+        RiskGuard is a money-management and risk-management tool for binary options and forex
+        traders. It provides trade journaling, analytics, discipline tracking, forex research, and
+        educational features. It is <strong>not</strong> a financial advisor, broker, or trading
+        platform.
       </p>
       <h2>3. Risk Disclaimer</h2>
       <p>
-        Binary options are high-risk financial instruments. Most traders lose money. RiskGuard is a
-        discipline tool — it does not predict market direction, recommend trades, or guarantee
-        profits. Past performance does not guarantee future results. You are solely responsible for
-        your trading decisions.
+        Binary options and leveraged forex trading are high-risk activities. Most traders lose
+        money. RiskGuard is a discipline tool — it does not predict market direction, recommend
+        trades, execute orders, or guarantee profits. Past performance does not guarantee future
+        results. You are solely responsible for your trading decisions.
       </p>
       <h2>4. Plans and Billing</h2>
       <p>
