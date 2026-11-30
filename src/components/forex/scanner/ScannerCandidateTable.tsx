@@ -84,7 +84,7 @@ export function ScannerCandidateTable({
   }
 
   return (
-    <div className="overflow-x-auto" data-testid="scanner-candidate-table">
+    <div data-testid="scanner-candidate-table">
       <Table className="min-w-[1100px]">
         <TableHeader>
           <TableRow>
@@ -111,13 +111,23 @@ export function ScannerCandidateTable({
                   <TableCell className="tabular-nums">
                     {rank ? `#${rank.rank}` : "—"}
                     {rank?.concentrationWarning ? (
-                      <span className="ml-1 text-[10px] text-warning" title="Concentration warning">
-                        ⚠
+                      <span
+                        className="ml-1 text-[10px] font-medium text-warning"
+                        aria-label="Concentration warning"
+                      >
+                        ⚠ Concentrated
                       </span>
                     ) : null}
                   </TableCell>
                 ) : null}
-                <TableCell className="font-mono text-xs font-semibold">{c.symbol}</TableCell>
+                <TableCell className="font-mono text-xs font-semibold">
+                  <Link
+                    href={`/app/forex/scanner/candidate/${c.id}`}
+                    className="inline-flex min-h-9 items-center rounded-md px-1.5 text-primary hover:bg-accent hover:underline"
+                  >
+                    {c.symbol}
+                  </Link>
+                </TableCell>
                 <TableCell>
                   <Badge
                     variant={
@@ -156,7 +166,7 @@ export function ScannerCandidateTable({
                   {formatUtc(c.lastEvaluatedAt)}
                 </TableCell>
                 <TableCell>
-                  <Button variant="link" size="sm" asChild className="px-0">
+                  <Button variant="outline" size="sm" asChild className="min-h-9">
                     <Link href={`/app/forex/scanner/candidate/${c.id}`}>Open</Link>
                   </Button>
                 </TableCell>

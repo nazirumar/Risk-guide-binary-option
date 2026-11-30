@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CopilotWorkspace } from "@/components/forex/ai-copilot/CopilotWorkspace";
@@ -35,7 +36,10 @@ export default async function CopilotCandidatePage({
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <Link href="/app/forex/ai-copilot" className="action-link">
+          ← Workspace
+        </Link>
+        <div className="w-full sm:w-auto">
           <h1 className="text-2xl font-bold tracking-tight">Candidate review</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Investigate owned scanner candidate {candidate.symbol} using stored evidence only.

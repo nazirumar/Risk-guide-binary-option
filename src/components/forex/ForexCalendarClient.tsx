@@ -253,7 +253,7 @@ export function ForexCalendarClient({
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-lg border border-border p-1 text-sm">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 text-sm">
         {(
           [
             ["calendar", "Calendar"],
@@ -263,7 +263,7 @@ export function ForexCalendarClient({
         ).map(([key, label]) => (
           <button
             key={key}
-            className={`flex-1 rounded-md px-3 py-1.5 font-medium ${tab === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            className={`min-h-9 flex-1 rounded-md px-3 font-medium ${tab === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
             onClick={() => setTab(key)}
           >
             {label}
@@ -875,7 +875,7 @@ function SettingsTab({
               return (
                 <button
                   key={c}
-                  className={`rounded-full border px-2.5 py-0.5 text-xs ${disabled ? "border-red-600/40 bg-red-600/10 text-red-700 line-through" : "hover:bg-muted"}`}
+                  className={`min-h-9 rounded-full border px-3 text-xs ${disabled ? "border-red-600/40 bg-red-600/10 text-red-700 line-through" : "hover:bg-muted"}`}
                   onClick={() =>
                     patch({
                       disabledCategories: disabled

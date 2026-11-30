@@ -124,23 +124,23 @@ export function BacktestHistoryClient({ mode }: { mode: "history" | "compare" })
     });
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">
           {mode === "history" ? "Backtest history" : "Strategy comparison lab"}
         </h1>
         <nav className="ml-auto flex flex-wrap gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting">
+          <Link className="action-link" href="/app/forex-backtesting">
             Lab
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/data">
+          <Link className="action-link" href="/app/forex-backtesting/data">
             Data center
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/new">
+          <Link className="action-link" href="/app/forex-backtesting/new">
             New backtest
           </Link>
           {mode === "history" && (
-            <Link className="text-primary underline" href="/app/forex-backtesting/compare">
+            <Link className="action-link" href="/app/forex-backtesting/compare">
               Compare
             </Link>
           )}
@@ -172,7 +172,7 @@ export function BacktestHistoryClient({ mode }: { mode: "history" | "compare" })
           {runs.length === 0 && (
             <p className="text-xs text-muted-foreground">
               No backtest runs yet —{" "}
-              <Link className="text-primary underline" href="/app/forex-backtesting/new">
+              <Link className="action-link" href="/app/forex-backtesting/new">
                 create one
               </Link>
               .
@@ -192,7 +192,7 @@ export function BacktestHistoryClient({ mode }: { mode: "history" | "compare" })
                 />
               )}
               <Link
-                className="font-semibold underline"
+                className="action-link -ml-2 font-semibold"
                 href={`/app/forex-backtesting/results/${r.id}`}
               >
                 {r.name}
@@ -324,7 +324,7 @@ export function BacktestHistoryClient({ mode }: { mode: "history" | "compare" })
           <CardContent className="text-xs text-muted-foreground">
             <p>
               Parameter grids run through{" "}
-              <Link className="text-primary underline" href="/app/forex-backtesting/optimization">
+              <Link className="action-link" href="/app/forex-backtesting/optimization">
                 the optimization panel
               </Link>{" "}
               — hard-capped at 120 combinations, cancellable, with in-sample/out-of-sample splitting

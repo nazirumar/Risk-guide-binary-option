@@ -165,3 +165,20 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@layer components {
+  /* Text links that behave like buttons on touch screens. Used for secondary
+     navigation where a full Button would be visually too heavy. */
+  .action-link {
+    @apply inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-primary underline-offset-4 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  /* Small filter chips/toggles. min-h-9 keeps them comfortably tappable. */
+  .chip-button {
+    @apply inline-flex min-h-9 min-w-9 items-center justify-center rounded-md border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  .chip-button[aria-pressed="true"] {
+    @apply border-primary bg-primary/15 font-medium text-foreground;
+  }
+}

@@ -183,11 +183,11 @@ export function OptimizationClient() {
     });
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Parameter testing & optimization</h1>
         <nav className="ml-auto flex gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting">
+          <Link className="action-link" href="/app/forex-backtesting">
             ← Lab
           </Link>
         </nav>

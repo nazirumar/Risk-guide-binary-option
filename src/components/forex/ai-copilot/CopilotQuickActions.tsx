@@ -30,19 +30,25 @@ export function CopilotQuickActions({
           const needsScreenshot = action.task === "SCREENSHOT_ANALYSIS";
           const blocked = needsScreenshot && (!screenshotEnabled || !hasScreenshot);
           return (
-            <button
-              key={action.id}
-              type="button"
-              disabled={disabled || blocked}
-              title={
-                blocked ? "Enable screenshot analysis and upload a chart first." : action.prompt
-              }
-              onClick={() => onAction(action.prompt, action.task)}
-              className="rounded-md border border-border px-2 py-1 text-left text-[10px] text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-50"
-              data-testid={`copilot-quick-${action.id}`}
-            >
-              {action.label}
-            </button>
+            <div key={action.id} className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                disabled={disabled || blocked}
+                title={
+                  blocked ? "Enable screenshot analysis and upload a chart first." : action.prompt
+                }
+                onClick={() => onAction(action.prompt, action.task)}
+                className="min-h-9 rounded-md border border-border px-3 text-left text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-50"
+                data-testid={`copilot-quick-${action.id}`}
+              >
+                {action.label}
+              </button>
+              {blocked && (
+                <span className="px-1 text-[10px] leading-tight text-muted-foreground">
+                  Upload a chart first
+                </span>
+              )}
+            </div>
           );
         })}
       </div>

@@ -3,11 +3,12 @@
 /**
  * Phase 17 — section navigation for the Forex Market Scanner.
  *
- * Uses shadcn Tabs purely as a navigation control: changing the tab pushes the
- * corresponding /app/forex/scanner/... route. The active tab is derived from
- * the current pathname so direct links and refreshes stay in sync.
+ * Uses shadcn Tabs purely as a navigation control: each tab is a real link so
+ * it can be opened in a new tab or copied. The active tab is derived from the
+ * current pathname so direct links and refreshes stay in sync.
  */
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -23,7 +24,6 @@ const TABS = [
 
 export function ScannerNavTabs() {
   const pathname = usePathname();
-  const router = useRouter();
 
   const active =
     TABS.slice()
@@ -32,18 +32,13 @@ export function ScannerNavTabs() {
       ?.value ?? "overview";
 
   return (
-    <Tabs
-      value={active}
-      onValueChange={(value) => {
-        const tab = TABS.find((t) => t.value === value);
-        if (tab) router.push(tab.href);
-      }}
-      data-testid="scanner-nav"
-    >
+    <Tabs value={active} data-testid="scanner-nav">
       <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-fit sm:justify-center">
         {TABS.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} className="text-xs sm:text-sm">
-            {tab.label}
+          <TabsTrigger key={tab.value} value={tab.value} asChild>
+            <Link href={tab.href} className="min-h-9 px-3 text-xs sm:text-sm">
+              {tab.label}
+            </Link>
           </TabsTrigger>
         ))}
       </TabsList>

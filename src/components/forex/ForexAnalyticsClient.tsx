@@ -177,7 +177,12 @@ function BreakdownTable({
         <CardTitle className="text-sm">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          role="region"
+          aria-label="Scrollable analytics table"
+          tabIndex={0}
+        >
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -536,7 +541,12 @@ export function ForexAnalyticsClient({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            role="region"
+            aria-label="Scrollable analytics table"
+            tabIndex={0}
+          >
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -654,7 +664,12 @@ export function ForexAnalyticsClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              role="region"
+              aria-label="Scrollable analytics table"
+              tabIndex={0}
+            >
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">

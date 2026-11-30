@@ -11,10 +11,10 @@ export default function ScannerLayout({ children }: { children: React.ReactNode 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <ScannerNavTabs />
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
           Research only — no trade execution
         </p>
-        <ScannerNavTabs />
       </div>
       {children}
     </div>

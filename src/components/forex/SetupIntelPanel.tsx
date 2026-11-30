@@ -389,7 +389,7 @@ export function SetupIntelPanel(props: Props) {
         {/* Evidence form */}
         <div className="rounded-md border border-border">
           <button
-            className="w-full px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
+            className="flex min-h-11 w-full items-center px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
             onClick={() => setShowEvidence((v) => !v)}
           >
             {showEvidence ? "▾" : "▸"} Evidence inputs (optional — missing inputs are reported
@@ -630,7 +630,7 @@ export function SetupIntelPanel(props: Props) {
                 {result.categories.map((c) => (
                   <div key={c.category} className="rounded-md border border-border/60">
                     <button
-                      className="flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-muted/40"
+                      className="flex min-h-11 w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted/40"
                       onClick={() =>
                         setOpenCategory(openCategory === c.category ? null : c.category)
                       }
@@ -820,7 +820,7 @@ function ChipGroup({
           <button
             key={o}
             type="button"
-            className={`rounded-full border px-2 py-0.5 text-xs ${selected.includes(o) ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}
+            className={`min-h-9 rounded-full border px-3 text-xs ${selected.includes(o) ? "border-primary bg-primary/10 font-medium text-primary" : "hover:bg-muted"}`}
             onClick={() => onToggle(o)}
           >
             {o}

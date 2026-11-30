@@ -199,7 +199,7 @@ export function MonitoringCenterClient() {
     });
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Forex Monitoring Center</h1>
         <span
@@ -215,7 +215,7 @@ export function MonitoringCenterClient() {
         <Button size="sm" variant="outline" onClick={runNow} disabled={pending}>
           Run cycle now
         </Button>
-        <Link href="/app/forex/alerts" className="text-sm text-primary underline">
+        <Link href="/app/forex-alerts" className="action-link">
           Alert history →
         </Link>
       </div>
@@ -337,7 +337,7 @@ export function MonitoringCenterClient() {
           {rules.map((r) => (
             <div key={r.ruleKey} className="rounded-md border border-border/60">
               <button
-                className="flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted/40"
+                className="flex min-h-11 w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/40"
                 onClick={() => setOpenRule(openRule === r.ruleKey ? null : r.ruleKey)}
               >
                 <span className="font-medium">{MONITORING_RULE_LABELS[r.ruleKey]}</span>

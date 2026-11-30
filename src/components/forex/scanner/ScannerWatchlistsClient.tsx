@@ -194,7 +194,7 @@ export function ScannerWatchlistsClient({ watchlists }: { watchlists: ScannerWat
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/app/forex/scanner/watchlists/${w.id}`}
-                      className="font-medium hover:underline"
+                      className="action-link px-1 font-medium"
                     >
                       {w.name}
                     </Link>

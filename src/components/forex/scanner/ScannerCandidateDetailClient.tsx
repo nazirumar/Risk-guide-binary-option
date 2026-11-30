@@ -9,6 +9,7 @@
  * probability, and no lookahead or partial-candle data is used.
  */
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
@@ -74,7 +75,10 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
   return (
     <div className="space-y-6" data-testid="scanner-candidate-detail">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <Link href="/app/forex/scanner" className="action-link">
+          ← Scanner
+        </Link>
+        <div className="w-full sm:w-auto">
           <h1 className="text-2xl font-bold tracking-tight">
             {candidate.symbol}{" "}
             <span className="text-base font-normal text-muted-foreground">
@@ -135,7 +139,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
-          <div className="min-w-44 space-y-1.5">
+          <div className="w-full min-w-0 space-y-1.5 sm:min-w-44 sm:flex-1">
             <Label className="text-xs font-medium" htmlFor="scanner-candidate-status">
               Status
             </Label>
@@ -158,7 +162,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
           </div>
           <Button
             variant="outline"
-            size="sm"
+            className="min-h-9"
             disabled={pending}
             onClick={() => update({ pinned: !candidate.pinned })}
             data-testid="scanner-candidate-pin"
@@ -167,7 +171,7 @@ export function ScannerCandidateDetailClient({ candidate }: { candidate: Scanner
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            className="min-h-9"
             disabled={pending || candidate.dismissed}
             onClick={() => update({ dismissed: true })}
             data-testid="scanner-candidate-dismiss"
@@ -481,7 +485,12 @@ function SimpleTable({
   empty: string;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      role="region"
+      aria-label="Scrollable evidence table"
+      tabIndex={0}
+    >
       <Table>
         <TableHeader>
           <TableRow>

@@ -164,20 +164,20 @@ export function BacktestingDataClient() {
     });
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Historical Data Center</h1>
         <nav className="ml-auto flex flex-wrap gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting">
+          <Link className="action-link" href="/app/forex-backtesting">
             Lab
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/new">
+          <Link className="action-link" href="/app/forex-backtesting/new">
             New backtest
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/history">
+          <Link className="action-link" href="/app/forex-backtesting/history">
             History
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/compare">
+          <Link className="action-link" href="/app/forex-backtesting/compare">
             Compare
           </Link>
         </nav>
@@ -396,10 +396,7 @@ export function BacktestingDataClient() {
                 <span className="text-amber-700">{d.qualityReport.significantGaps} gap(s)</span>
               )}
               <span className="ml-auto" />
-              <Link
-                className="text-primary underline"
-                href={`/app/forex-backtesting/replay/${d.id}`}
-              >
+              <Link className="action-link" href={`/app/forex-backtesting/replay/${d.id}`}>
                 Replay
               </Link>
               <Button size="sm" variant="ghost" onClick={() => remove(d.id)} disabled={pending}>

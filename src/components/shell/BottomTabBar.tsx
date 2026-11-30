@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MOBILE_NAV_ITEMS } from "./nav-items";
 
@@ -20,7 +19,7 @@ export function BottomTabBar() {
       aria-label="Mobile navigation"
       className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:hidden"
     >
-      <div className="grid grid-cols-5 h-14">
+      <div className="grid h-14 grid-cols-6">
         {MOBILE_NAV_ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
@@ -30,23 +29,25 @@ export function BottomTabBar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium",
-                active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                "flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-medium leading-none",
+                active
+                  ? "text-primary"
+                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )}
             >
-              <Icon className="size-5" aria-hidden="true" />
-              <span>{item.shortLabel ?? item.label}</span>
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
+              <span className="w-full truncate text-center">{item.shortLabel ?? item.label}</span>
             </Link>
           );
         })}
-        {/* 5th slot: notifications (always visible on mobile bottom bar) */}
+        {/* Final slot: notifications (always visible on mobile bottom bar) */}
         <Link
           href="/app/notifications"
           aria-label="Notifications"
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+          className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-medium leading-none text-muted-foreground hover:bg-accent/60 hover:text-foreground"
         >
-          <Bell className="size-5" aria-hidden="true" />
-          <span>Alerts</span>
+          <Bell className="size-5 shrink-0" aria-hidden="true" />
+          <span className="w-full truncate text-center">Alerts</span>
         </Link>
       </div>
     </nav>

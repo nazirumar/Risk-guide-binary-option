@@ -80,7 +80,12 @@ export function ScannerAnalyticsClient({ analytics }: { analytics: ScannerAnalyt
             <CardTitle className="text-base">By symbol</CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              role="region"
+              aria-label="Scrollable scanner analytics table"
+              tabIndex={0}
+            >
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -115,7 +120,12 @@ export function ScannerAnalyticsClient({ analytics }: { analytics: ScannerAnalyt
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            role="region"
+            aria-label="Scrollable scanner analytics table"
+            tabIndex={0}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -181,7 +191,12 @@ function CountCard({
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="px-0">
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          role="region"
+          aria-label="Scrollable scanner analytics table"
+          tabIndex={0}
+        >
           <Table>
             <TableHeader>
               <TableRow>

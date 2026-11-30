@@ -316,7 +316,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={onAdd} className="flex flex-wrap items-end gap-2">
-            <div className="min-w-40 flex-1 space-y-1.5">
+            <div className="w-full min-w-0 space-y-1.5 sm:min-w-40 sm:flex-1">
               <Label htmlFor="scanner-wl-add-symbol">Add instrument symbol</Label>
               <Input
                 id="scanner-wl-add-symbol"
@@ -326,7 +326,12 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
                 disabled={pending}
               />
             </div>
-            <Button type="submit" size="sm" disabled={pending} data-testid="scanner-wl-add-submit">
+            <Button
+              type="submit"
+              className="min-h-9"
+              disabled={pending}
+              data-testid="scanner-wl-add-submit"
+            >
               {busy === "add" ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -336,7 +341,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
             </Button>
           </form>
 
-          <div className="overflow-x-auto rounded-md border border-border">
+          <div className="rounded-md border border-border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -392,7 +397,7 @@ export function ScannerWatchlistDetailClient({ watchlist }: { watchlist: Scanner
                     <TableCell>
                       <Button
                         variant="outline"
-                        size="sm"
+                        className="min-h-9"
                         onClick={() => onSaveRow(row)}
                         disabled={pending}
                         data-testid={`scanner-instrument-save-${row.symbol}`}

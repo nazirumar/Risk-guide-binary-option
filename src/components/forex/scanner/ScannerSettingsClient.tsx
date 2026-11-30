@@ -269,7 +269,7 @@ export function ScannerSettingsClient({ config }: { config: Record<string, unkno
         </Card>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={pending} data-testid="scanner-settings-save">
+          <Button type="submit" disabled={pending} data-testid="scanner-settings-save">
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
             Save configuration
           </Button>
@@ -303,7 +303,7 @@ function JsonField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={7}
-        className="font-mono text-xs"
+        className="min-h-40 font-mono text-sm sm:min-h-56"
         disabled={disabled}
       />
     </div>

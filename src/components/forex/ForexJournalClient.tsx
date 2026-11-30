@@ -277,7 +277,12 @@ export function ForexJournalClient({
           <CardTitle className="text-base">Trades ({rows.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            role="region"
+            aria-label="Scrollable journal table"
+            tabIndex={0}
+          >
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
@@ -304,8 +309,17 @@ export function ForexJournalClient({
                   rows.map((r) => (
                     <tr
                       key={r.id}
-                      className="cursor-pointer border-b last:border-b-0 hover:bg-muted/40"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open journal entry for ${r.symbol}`}
+                      className="cursor-pointer border-b last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
                       onClick={() => setSelected(r)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelected(r);
+                        }
+                      }}
                     >
                       <td className="py-1.5 pr-3 tabular-nums">
                         {new Date(r.openedAt).toLocaleDateString("en-GB", {

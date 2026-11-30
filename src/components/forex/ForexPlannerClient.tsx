@@ -428,7 +428,7 @@ export function ForexPlannerClient({
   return (
     <div className="space-y-4">
       {/* Tabs */}
-      <div className="flex gap-1 rounded-lg border border-border p-1 text-sm">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 text-sm">
         {(
           [
             ["planner", "Planner"],
@@ -438,7 +438,7 @@ export function ForexPlannerClient({
         ).map(([key, label]) => (
           <button
             key={key}
-            className={`flex-1 rounded-md px-3 py-1.5 font-medium ${tab === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            className={`min-h-9 flex-1 rounded-md px-3 font-medium ${tab === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
             onClick={() => setTab(key)}
           >
             {label}
@@ -1744,7 +1744,7 @@ function DashboardTab({
                   </Button>
                 )}
                 {detail.journalTradeId && (
-                  <a className="text-xs underline" href="/app/forex-journal">
+                  <a className="action-link text-xs" href="/app/forex-journal">
                     View in journal
                   </a>
                 )}
@@ -1828,7 +1828,12 @@ function DashboardTab({
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Recent plans</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent
+          className="overflow-x-auto touch-pan-x outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          role="region"
+          aria-label="Scrollable trade plan table"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">

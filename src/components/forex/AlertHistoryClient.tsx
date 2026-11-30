@@ -116,11 +116,11 @@ export function AlertHistoryClient() {
     });
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Risk alert history</h1>
         <span className="text-xs text-muted-foreground">{total} alert(s)</span>
-        <Link href="/app/forex/monitoring" className="ml-auto text-sm text-primary underline">
+        <Link href="/app/forex-monitoring" className="action-link ml-auto">
           ← Monitoring Center
         </Link>
       </div>

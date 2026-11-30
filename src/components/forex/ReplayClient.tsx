@@ -133,7 +133,7 @@ export function ReplayClient() {
   }, [speed, datasetId, current, total, strategyKey, stepTo]);
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Historical replay</h1>
         {state?.dataset && (
@@ -143,7 +143,7 @@ export function ReplayClient() {
           </span>
         )}
         <nav className="ml-auto flex gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting">
+          <Link className="action-link" href="/app/forex-backtesting">
             ← Lab
           </Link>
         </nav>

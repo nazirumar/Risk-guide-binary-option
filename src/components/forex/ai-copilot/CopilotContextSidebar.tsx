@@ -94,10 +94,10 @@ export function CopilotContextSidebar({
                 type="button"
                 onClick={() => onSelectConversation(item.id)}
                 disabled={busy}
-                className={`block w-full truncate rounded px-2 py-1.5 text-left text-[11px] ${
+                className={`block min-h-9 w-full truncate rounded-md border px-2 py-2 text-left text-xs ${
                   item.id === activeConversationId
-                    ? "bg-primary/15 text-foreground"
-                    : "text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                    ? "border-primary bg-primary/10 font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                 }`}
                 data-testid={`copilot-conversation-${item.id}`}
               >
@@ -130,11 +130,7 @@ export function CopilotContextSidebar({
               type="button"
               aria-pressed={(context.timeframes ?? []).includes(tf)}
               onClick={() => toggleTimeframe(tf)}
-              className={`rounded border px-1.5 py-0.5 text-[10px] ${
-                (context.timeframes ?? []).includes(tf)
-                  ? "border-primary bg-primary/15 text-foreground"
-                  : "border-border text-muted-foreground"
-              }`}
+              className="chip-button"
             >
               {tf}
             </button>
@@ -191,11 +187,7 @@ export function CopilotContextSidebar({
                       : [...(context.methodology ?? []), item.id],
                   })
                 }
-                className={`rounded border px-1.5 py-0.5 text-[10px] ${
-                  active
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border text-muted-foreground"
-                }`}
+                className="chip-button"
               >
                 {item.label}
               </button>

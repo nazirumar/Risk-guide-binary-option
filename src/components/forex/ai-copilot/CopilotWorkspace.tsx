@@ -359,32 +359,37 @@ export function CopilotWorkspace({
             and explicitly consent to sharing the bounded context. Deterministic first-party
             fallback remains available.
           </p>
-          <Button className="mt-2" size="sm" onClick={() => setSettingsOpen(true)}>
+          <Button className="mt-2 min-h-9" onClick={() => setSettingsOpen(true)}>
             Review data sharing
           </Button>
         </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)_minmax(260px,320px)]">
-        <CopilotContextSidebar
-          context={context}
-          onContextChange={setContext}
-          conversations={conversations}
-          activeConversationId={activeId}
-          onSelectConversation={selectConversation}
-          onNewConversation={newConversation}
-          usage={usage}
-          settings={settings}
-          onOpenSettings={() => setSettingsOpen((value) => !value)}
-          onQuickAction={(prompt, quickTask) => send(prompt, quickTask)}
-          onUpload={(file) => void upload(file)}
-          uploadInfo={uploadInfo}
-          uploading={uploading}
-          hasScreenshot={Boolean(attachmentId)}
-          busy={busy}
-        />
+        <div className="order-2 lg:order-none">
+          <CopilotContextSidebar
+            context={context}
+            onContextChange={setContext}
+            conversations={conversations}
+            activeConversationId={activeId}
+            onSelectConversation={selectConversation}
+            onNewConversation={newConversation}
+            usage={usage}
+            settings={settings}
+            onOpenSettings={() => setSettingsOpen((value) => !value)}
+            onQuickAction={(prompt, quickTask) => send(prompt, quickTask)}
+            onUpload={(file) => void upload(file)}
+            uploadInfo={uploadInfo}
+            uploading={uploading}
+            hasScreenshot={Boolean(attachmentId)}
+            busy={busy}
+          />
+        </div>
 
-        <Card className="flex min-h-[620px] flex-col" data-testid="copilot-chat">
+        <Card
+          className="order-1 flex min-h-[min(620px,75dvh)] flex-col lg:order-none"
+          data-testid="copilot-chat"
+        >
           <CardHeader className="gap-2 pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-1.5 text-base">
@@ -395,7 +400,7 @@ export function CopilotWorkspace({
                 <select
                   value={mode}
                   onChange={(event) => setMode(event.target.value as CopilotMode)}
-                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                   aria-label="Analysis depth"
                   data-testid="copilot-mode"
                 >
@@ -408,7 +413,7 @@ export function CopilotWorkspace({
                 <select
                   value={task}
                   onChange={(event) => setTask(event.target.value as CopilotTask)}
-                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                   aria-label="Copilot task"
                   data-testid="copilot-task"
                 >
@@ -432,7 +437,7 @@ export function CopilotWorkspace({
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-3">
             <div
-              className="h-[440px] space-y-3 overflow-y-auto rounded-md border border-border bg-muted/10 p-3"
+              className="h-[min(440px,45dvh)] min-h-[260px] space-y-3 overflow-y-auto rounded-md border border-border bg-muted/10 p-3"
               aria-live="polite"
               data-testid="copilot-messages"
             >
@@ -472,7 +477,6 @@ export function CopilotWorkspace({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     onClick={() => void sendRequest(lastRequest)}
                     data-testid="copilot-retry"
                   >
@@ -521,13 +525,13 @@ export function CopilotWorkspace({
                 )}
               </div>
             </form>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Research only. No trade execution. Deterministic risk checks remain authoritative.
             </p>
           </CardContent>
         </Card>
 
-        <div className="space-y-3" data-testid="copilot-analysis-panel">
+        <div className="order-3 space-y-3 lg:order-none" data-testid="copilot-analysis-panel">
           {settingsOpen ? (
             <Card>
               <CardHeader className="pb-2">
@@ -578,7 +582,7 @@ export function CopilotWorkspace({
                           <p className="font-medium">Agents</p>
                           {agents.map((agent) => (
                             <details key={agent.agent} className="rounded border border-border p-2">
-                              <summary className="cursor-pointer text-[11px]">
+                              <summary className="flex min-h-9 cursor-pointer items-center text-xs font-medium">
                                 {agent.agent}
                               </summary>
                               <p className="mt-1 text-[11px] text-muted-foreground">

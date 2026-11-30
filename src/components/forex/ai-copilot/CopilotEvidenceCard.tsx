@@ -39,7 +39,7 @@ export function CopilotEvidenceCard({ evidence }: { evidence: AIEvidence }) {
             href={evidence.href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-[10px] underline"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-primary underline-offset-4 hover:bg-accent hover:underline"
           >
             Source <ExternalLink className="size-3" aria-hidden="true" />
           </a>

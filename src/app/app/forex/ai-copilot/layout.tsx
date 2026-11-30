@@ -7,12 +7,12 @@ export default function CopilotLayout({ children }: { children: React.ReactNode 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          Evidence-grounded research — no trade execution
-        </p>
         <Suspense fallback={null}>
           <CopilotNavTabs />
         </Suspense>
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          Evidence-grounded research — no trade execution
+        </p>
       </div>
       {children}
     </div>

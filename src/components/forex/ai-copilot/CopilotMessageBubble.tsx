@@ -55,7 +55,7 @@ export function CopilotMessageBubble({
 
       {isAssistant && analysis && analysis.evidence.length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground hover:text-foreground">
+          <summary className="flex min-h-9 cursor-pointer items-center text-xs font-medium text-muted-foreground hover:text-foreground">
             Evidence ({analysis.evidence.length}) · statuses
           </summary>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -67,9 +67,11 @@ export function CopilotMessageBubble({
       )}
 
       {isAssistant && message.sharedContext != null && (
-        <details className="mt-2 text-[10px] text-muted-foreground">
-          <summary className="cursor-pointer hover:text-foreground">What data was shared</summary>
-          <pre className="mt-1 max-h-44 overflow-auto rounded bg-muted/40 p-2 font-mono text-[9px] whitespace-pre-wrap">
+        <details className="mt-2 text-xs text-muted-foreground">
+          <summary className="flex min-h-9 cursor-pointer items-center gap-1 font-medium hover:text-foreground">
+            What data was shared
+          </summary>
+          <pre className="mt-1 max-h-44 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px] whitespace-pre-wrap">
             {JSON.stringify(message.sharedContext, null, 2)}
           </pre>
         </details>

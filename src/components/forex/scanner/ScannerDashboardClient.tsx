@@ -169,7 +169,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
         </CardHeader>
         <CardContent>
           <form onSubmit={onRun} className="flex flex-wrap items-end gap-3">
-            <div className="min-w-40 flex-1 space-y-1.5">
+            <div className="w-full min-w-0 space-y-1.5 sm:min-w-40 sm:flex-1">
               <Label htmlFor="scanner-run-watchlist">Watchlist</Label>
               <Select value={watchlistId} onValueChange={setWatchlistId}>
                 <SelectTrigger id="scanner-run-watchlist" className="w-full">
@@ -185,7 +185,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
                 </SelectContent>
               </Select>
             </div>
-            <div className="min-w-32 flex-1 space-y-1.5">
+            <div className="w-full min-w-0 space-y-1.5 sm:min-w-32 sm:flex-1">
               <Label htmlFor="scanner-run-symbol">Single symbol (optional)</Label>
               <Input
                 id="scanner-run-symbol"
@@ -195,7 +195,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
                 disabled={pending}
               />
             </div>
-            <div className="min-w-40 flex-1 space-y-1.5">
+            <div className="w-full min-w-0 space-y-1.5 sm:min-w-40 sm:flex-1">
               <Label htmlFor="scanner-run-profile">Strategy profile</Label>
               <Select value={profile} onValueChange={setProfile}>
                 <SelectTrigger id="scanner-run-profile" className="w-full">
@@ -211,7 +211,12 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" disabled={pending} data-testid="scanner-run-submit">
+            <Button
+              type="submit"
+              disabled={pending}
+              className="w-full min-h-9 sm:w-auto"
+              data-testid="scanner-run-submit"
+            >
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
               Request scan
             </Button>
@@ -220,6 +225,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
               variant="outline"
               onClick={() => router.refresh()}
               disabled={pending}
+              className="w-full min-h-9 sm:w-auto"
               data-testid="scanner-refresh"
             >
               <RefreshCw className="size-4" />
@@ -275,7 +281,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">
-            <div className="overflow-x-auto">
+            <div className="min-w-0">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -339,7 +345,7 @@ export function ScannerDashboardClient({ data }: { data: ScannerDashboardData })
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">
-            <div className="overflow-x-auto">
+            <div className="min-w-0">
               <Table>
                 <TableHeader>
                   <TableRow>

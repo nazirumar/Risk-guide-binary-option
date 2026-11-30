@@ -163,17 +163,17 @@ export function BacktestBuilderClient() {
   const selected = datasets.find((d) => d.id === datasetId);
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">Backtest Builder</h1>
         <nav className="ml-auto flex flex-wrap gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting">
+          <Link className="action-link" href="/app/forex-backtesting">
             Lab
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/data">
+          <Link className="action-link" href="/app/forex-backtesting/data">
             Data center
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/history">
+          <Link className="action-link" href="/app/forex-backtesting/history">
             History
           </Link>
         </nav>
@@ -187,7 +187,7 @@ export function BacktestBuilderClient() {
         <Card>
           <CardContent className="py-4 text-sm">
             No datasets yet —{" "}
-            <Link className="text-primary underline" href="/app/forex-backtesting/data">
+            <Link className="action-link" href="/app/forex-backtesting/data">
               import historical data first
             </Link>
             .

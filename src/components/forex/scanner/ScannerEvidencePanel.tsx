@@ -72,7 +72,7 @@ export function ScannerEvidencePanel({
         <p className="mb-2 text-xs text-muted-foreground">
           Weight after combining overlapping signals. This ranks ideas; it is not a win probability.
         </p>
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="rounded-md border border-border">
           <Table data-testid="scanner-score-components">
             <TableHeader>
               <TableRow>
@@ -134,7 +134,7 @@ export function ScannerEvidencePanel({
           Every observation records its source, timeframe and UTC observation time. Missing data is
           labelled — it is never treated as live.
         </p>
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="rounded-md border border-border">
           <Table data-testid="scanner-evidence-table">
             <TableHeader>
               <TableRow>

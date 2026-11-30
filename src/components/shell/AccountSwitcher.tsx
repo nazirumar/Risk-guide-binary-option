@@ -70,7 +70,7 @@ export function AccountSwitcher({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="h-9 gap-2 max-w-[200px] sm:max-w-xs justify-between"
+          className="h-9 min-w-0 max-w-[140px] justify-between gap-1 sm:max-w-xs sm:gap-2"
           disabled={pending}
           aria-label={`Active account: ${activeAccount?.name ?? "select"}`}
         >
@@ -101,7 +101,7 @@ export function AccountSwitcher({
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="min-w-[280px] p-1" align="start">
+      <PopoverContent className="w-[min(20rem,calc(100vw-1.5rem))] p-1" align="start">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-2 py-1.5">
           Your accounts
         </div>

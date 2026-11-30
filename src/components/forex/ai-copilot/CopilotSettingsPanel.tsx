@@ -31,13 +31,13 @@ function Toggle({
   testId?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 text-xs">
+    <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 text-xs">
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-3.5 accent-primary"
+        className="mt-0.5 size-5 shrink-0 accent-primary"
         data-testid={testId}
       />
       <span>
@@ -117,6 +117,11 @@ export function CopilotSettingsPanel({
           onChange={(dataSharingConsent) => setDraft({ ...draft, dataSharingConsent })}
           testId="copilot-setting-consent"
         />
+        {!settings.provider && (
+          <p className="px-2 text-[11px] text-muted-foreground">
+            Configure a provider first to enable this control.
+          </p>
+        )}
         <Toggle
           label="Chart screenshot analysis"
           description="Allows authenticated image uploads when a vision-capable provider is configured."
@@ -187,11 +192,7 @@ export function CopilotSettingsPanel({
               type="button"
               aria-pressed={draft.defaultTimeframes.includes(tf)}
               onClick={() => toggleTimeframe(tf)}
-              className={`rounded border px-2 py-1 text-[11px] ${
-                draft.defaultTimeframes.includes(tf)
-                  ? "border-primary bg-primary/15 text-foreground"
-                  : "border-border text-muted-foreground"
-              }`}
+              className="chip-button"
             >
               {tf}
             </button>
@@ -208,11 +209,7 @@ export function CopilotSettingsPanel({
               type="button"
               aria-pressed={draft.methodology.includes(item.id)}
               onClick={() => toggleMethodology(item.id)}
-              className={`rounded border px-2 py-1 text-[11px] ${
-                draft.methodology.includes(item.id)
-                  ? "border-primary bg-primary/15 text-foreground"
-                  : "border-border text-muted-foreground"
-              }`}
+              className="chip-button"
             >
               {item.label}
             </button>

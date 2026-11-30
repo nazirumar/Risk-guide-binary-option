@@ -161,7 +161,7 @@ export function BacktestResultsClient() {
   const monthly = r.results?.monthlyReturns ?? [];
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">{r.name}</h1>
         <span
@@ -174,10 +174,10 @@ export function BacktestResultsClient() {
           {r.config.market.startDate.slice(0, 10)} → {r.config.market.endDate.slice(0, 10)}
         </span>
         <nav className="ml-auto flex gap-3 text-sm">
-          <Link className="text-primary underline" href="/app/forex-backtesting/history">
+          <Link className="action-link" href="/app/forex-backtesting/history">
             ← History
           </Link>
-          <Link className="text-primary underline" href="/app/forex-backtesting/compare">
+          <Link className="action-link" href="/app/forex-backtesting/compare">
             Compare
           </Link>
         </nav>
