@@ -29,6 +29,7 @@ import {
   ClipboardList,
   CalendarClock,
   Radar,
+  Bot,
 } from "lucide-react";
 
 /**
@@ -78,6 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Backtesting Lab", href: "/app/forex-backtesting", icon: FlaskConical }, // Phase 11
   { label: "Research", href: "/app/forex-research", icon: Search }, // Phase 12
   { label: "Forex Scanner", href: "/app/forex/scanner", icon: Radar }, // Phase 17
+  { label: "AI Forex Copilot", href: "/app/forex/ai-copilot", icon: Bot }, // Phase 18
   { label: "Strategy Builder", href: "/app/forex-strategies", icon: Blocks }, // Phase 13
   { label: "Portfolio Lab", href: "/app/forex-strategy-portfolio", icon: PieChart }, // Phase 14
   { label: "MT5 Sync", href: "/app/mt5", icon: Plug },

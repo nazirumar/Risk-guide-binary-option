@@ -15,7 +15,11 @@ export type AICompletionOptions = {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  /** Caller cancellation (stop generation). Never exposed to Client Components. */
+  signal?: AbortSignal;
 };
+
+export type AIStreamCallback = (chunk: string) => void;
 
 export type AIImageInput = {
   /** Base64-encoded bytes (no data-URL prefix). */
@@ -39,6 +43,17 @@ export interface AIProvider {
     systemPrompt: string,
     image: AIImageInput,
     options?: AICompletionOptions,
+  ): Promise<string>;
+  /**
+   * Optional token streaming. Implementations must call `onChunk` with only
+   * newly generated text and return the complete text. When absent, callers
+   * fall back to `complete()` and stream the final answer in bounded chunks.
+   */
+  streamComplete?(
+    prompt: string,
+    systemPrompt: string,
+    options: AICompletionOptions,
+    onChunk: AIStreamCallback,
   ): Promise<string>;
 }
 
@@ -67,6 +82,60 @@ function envTimeout(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
 }
 
+/** Combine a timeout with optional caller cancellation without leaking keys. */
+function requestController(
+  timeoutMs: number,
+  external?: AbortSignal,
+): { controller: AbortController; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const cancel = () => controller.abort();
+  if (external) {
+    if (external.aborted) controller.abort();
+    else external.addEventListener("abort", cancel, { once: true });
+  }
+  return {
+    controller,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener("abort", cancel);
+    },
+  };
+}
+
+/**
+ * Minimal Server-Sent Events reader shared by Groq and Anthropic streams.
+ * Each `data:` event is delivered to `onEvent`; `[DONE]` terminates the stream.
+ */
+export async function consumeAISSE(
+  response: Response,
+  onEvent: (data: string) => void,
+): Promise<void> {
+  const body = response.body;
+  if (!body) throw new Error("AI streaming response had no body.");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") return;
+        onEvent(data);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /** Groq's OpenAI-compatible chat completions API. */
 export class GroqClient implements AIProvider {
   readonly name = "groq";
@@ -84,8 +153,7 @@ export class GroqClient implements AIProvider {
     options: AICompletionOptions = {},
   ): Promise<string> {
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const { controller, cleanup } = requestController(timeoutMs, options.signal);
     try {
       const res = await fetch(GROQ_CHAT_URL, {
         method: "POST",
@@ -122,7 +190,62 @@ export class GroqClient implements AIProvider {
       }
       return text;
     } finally {
-      clearTimeout(timer);
+      cleanup();
+    }
+  }
+
+  async streamComplete(
+    prompt: string,
+    systemPrompt: string,
+    options: AICompletionOptions,
+    onChunk: AIStreamCallback,
+  ): Promise<string> {
+    const timeoutMs = options.timeoutMs ?? this.timeoutMs;
+    const { controller, cleanup } = requestController(timeoutMs, options.signal);
+    try {
+      const res = await fetch(GROQ_CHAT_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: this.model,
+          max_tokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+          temperature: options.temperature ?? 0.2,
+          stream: true,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt },
+          ],
+        }),
+        signal: controller.signal,
+      });
+
+      if (res.status === 429) throw new RateLimitError("Groq API rate limited (429).");
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        throw new Error(`Groq API error ${res.status}: ${body.slice(0, 200)}`);
+      }
+
+      let full = "";
+      await consumeAISSE(res, (data) => {
+        try {
+          const event = JSON.parse(data) as {
+            choices?: { delta?: { content?: string | null } }[];
+          };
+          const delta = event.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta.length > 0) {
+            full += delta;
+            onChunk(delta);
+          }
+        } catch {
+          // Ignore malformed keepalive frames; a valid stream still produces text.
+        }
+      });
+      return full;
+    } finally {
+      cleanup();
     }
   }
 
@@ -140,8 +263,7 @@ export class GroqClient implements AIProvider {
       throw new Error("A supported image (PNG/JPEG/WebP) is required for OCR.");
     }
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const { controller, cleanup } = requestController(timeoutMs, options.signal);
     try {
       const res = await fetch(GROQ_CHAT_URL, {
         method: "POST",
@@ -184,7 +306,7 @@ export class GroqClient implements AIProvider {
       }
       return text;
     } finally {
-      clearTimeout(timer);
+      cleanup();
     }
   }
 }
@@ -205,8 +327,7 @@ export class RealAnthropicClient implements AIProvider {
     options: AICompletionOptions = {},
   ): Promise<string> {
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const { controller, cleanup } = requestController(timeoutMs, options.signal);
     try {
       const res = await fetch(ANTHROPIC_MESSAGES_URL, {
         method: "POST",
@@ -239,7 +360,63 @@ export class RealAnthropicClient implements AIProvider {
       if (!text) throw new Error("Anthropic API returned no text content.");
       return text;
     } finally {
-      clearTimeout(timer);
+      cleanup();
+    }
+  }
+
+  async streamComplete(
+    prompt: string,
+    systemPrompt: string,
+    options: AICompletionOptions,
+    onChunk: AIStreamCallback,
+  ): Promise<string> {
+    const timeoutMs = options.timeoutMs ?? this.timeoutMs;
+    const { controller, cleanup } = requestController(timeoutMs, options.signal);
+    try {
+      const res = await fetch(ANTHROPIC_MESSAGES_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": this.apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: this.model,
+          max_tokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+          temperature: options.temperature ?? 0.2,
+          stream: true,
+          system: systemPrompt,
+          messages: [{ role: "user", content: prompt }],
+        }),
+        signal: controller.signal,
+      });
+
+      if (res.status === 429) throw new RateLimitError("Anthropic API rate limited (429).");
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        throw new Error(`Anthropic API error ${res.status}: ${body.slice(0, 200)}`);
+      }
+
+      let full = "";
+      await consumeAISSE(res, (data) => {
+        try {
+          const event = JSON.parse(data) as {
+            type?: string;
+            delta?: { type?: string; text?: string };
+          };
+          if (event.type !== "content_block_delta" || event.delta?.type !== "text_delta") return;
+          const delta = event.delta.text;
+          if (typeof delta === "string" && delta.length > 0) {
+            full += delta;
+            onChunk(delta);
+          }
+        } catch {
+          // Ignore malformed keepalive frames.
+        }
+      });
+      return full;
+    } finally {
+      cleanup();
     }
   }
 }
@@ -268,7 +445,12 @@ export function getAIProvider(): AIProvider | null {
   }
 
   const anthropicKey = nonEmpty(process.env.ANTHROPIC_API_KEY);
-  _provider = anthropicKey ? new RealAnthropicClient(anthropicKey) : null;
+  _provider = anthropicKey
+    ? new RealAnthropicClient(
+        anthropicKey,
+        nonEmpty(process.env.ANTHROPIC_MODEL) ?? DEFAULT_ANTHROPIC_MODEL,
+      )
+    : null;
   return _provider;
 }
 

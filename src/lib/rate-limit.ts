@@ -161,6 +161,19 @@ export function rateLimitCoachMessage(userId: string) {
   return rateLimit(`coach:${userId}`, 12, 600);
 }
 
+// ─── Phase 18M: AI Forex Copilot ────────────────────────────────────────────
+//
+// Burst protection for the Copilot's multi-agent workflow. One user message can
+// trigger several bounded agent/provider calls, so the burst limit is tighter
+// than the coach's. A separate daily quota is persisted in CopilotUsageDay.
+export function rateLimitCopilotMessage(userId: string) {
+  return rateLimit(`copilot:${userId}`, 10, 600);
+}
+
+export function rateLimitCopilotUpload(userId: string) {
+  return rateLimit(`copilot-upload:${userId}`, 15, 600);
+}
+
 // Helper to extract IP from a Next.js Request — falls back to "unknown".
 export function getRequestIp(req: Request): string {
   const forwarded = req.headers.get("x-forwarded-for");

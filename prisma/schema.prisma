@@ -284,6 +284,12 @@ model User {
   coachMessagesToday           Int                          @default(0)
   /// Phase 30.2: when the last coach message was sent (for the daily reset).
   coachLastMessageAt           DateTime?
+  /// Phase 18M (AI Forex Copilot): opt-in. OFF by default; the workspace
+  /// shows an explicit consent screen before any data is sent to a provider.
+  aiCopilotEnabled             Boolean                      @default(false)
+  /// Phase 18M: bounded settings JSON (mode, style, timeframes, methodology,
+  /// and the separate memory/consent toggles). Never stores provider keys.
+  aiCopilotSettings            Json?
   /// Phase 24: the user's subscription (one-to-one back-reference to the
   /// Subscription model which owns the userId FK). Resolved via
   /// `db.subscription.findUnique({ where: { userId } })` — no separate
@@ -334,6 +340,12 @@ model User {
   telegramLink           TelegramLink?
   weeklyReviews          WeeklyReview[]
   coachConversations     CoachConversation[]
+  // Phase 18M (AI Forex Copilot) — all rows are owned by this user.
+  copilotConversations   CopilotConversation[]
+  copilotMessages        CopilotMessage[]
+  copilotUsageDays       CopilotUsageDay[]
+  copilotAttachments     CopilotAttachment[]
+  copilotMemories        CopilotMemory[]
   /// Phase 30.3 — statement/screenshot import batches.
   importBatches          ImportBatch[]
   payments               Payment[]
@@ -3921,4 +3933,105 @@ model ScannerSavedView {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, name])
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Phase 18M — AI Forex Copilot.
+//
+// Every row is userId-scoped. `CopilotMessage.sharedContext` and `analysis`
+// store the exact first-party payload and evidence snapshot used for the
+// reply, so the UI can disclose what was shared. Screenshot bytes are stored
+// in `CopilotAttachment.data` and served only through an authenticated,
+// ownership-checked route. No provider key or trade execution state is stored.
+// ──────────────────────────────────────────────────────────────────────────────
+
+model CopilotConversation {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  archived    Boolean  @default(false)
+  /// Last user-selected context (bounded, redacted) for restoring the workspace.
+  lastContext Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages CopilotMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model CopilotMessage {
+  id               String    @id @default(cuid())
+  conversationId   String
+  userId           String
+  /// "user" | "assistant"
+  role             String
+  content          String
+  /// "ai" | "fallback" | null
+  source           String?
+  task             String?
+  mode             String?
+  provider         String?
+  model            String?
+  sharedContext    Json?
+  analysis         Json?
+  attachmentId     String?
+  promptTokens     Int       @default(0)
+  completionTokens Int       @default(0)
+  estimatedCostUsd Decimal?
+  createdAt        DateTime  @default(now())
+
+  conversation CopilotConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachment   CopilotAttachment?  @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model CopilotUsageDay {
+  id               String   @id @default(cuid())
+  userId           String
+  /// UTC calendar day.
+  day              DateTime @db.Date
+  messages         Int      @default(0)
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  estimatedCostUsd Decimal  @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+model CopilotAttachment {
+  id        String   @id @default(cuid())
+  userId    String
+  mimeType  String
+  fileName  String
+  size      Int
+  /// Raw image bytes. Never served from a public route.
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages CopilotMessage[]
+
+  @@index([userId, createdAt])
+}
+
+model CopilotMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  /// A short, user-approved preference or fact. No notes, emails or screenshots.
+  fact      String
+  source    String   @default("USER")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fact])
+  @@index([userId, createdAt])
 }
